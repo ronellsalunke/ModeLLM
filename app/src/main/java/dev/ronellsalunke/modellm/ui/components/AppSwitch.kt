@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -33,7 +32,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.ronellsalunke.modellm.ui.theme.Dimens
 import dev.ronellsalunke.modellm.ui.theme.LocalAppPalette
-import dev.ronellsalunke.modellm.ui.theme.LocalMaterialYouEnabled
 
 private val SwitchWidth = 40.dp
 private val SwitchHeight = 24.dp
@@ -47,7 +45,6 @@ private val TrackShape = RoundedCornerShape(5.dp)
 private val ThumbShape = RoundedCornerShape(2.dp)
 private const val SwitchAnimationMillis = 150
 private const val DisabledAlpha = 0.5f
-private const val OutlineStrength = 0.85f
 private const val DarkLuminanceThreshold = 0.179f
 private const val ThumbEdgeAlpha = 0.10f
 private const val ThumbShadowAlpha = 0.35f
@@ -184,12 +181,6 @@ private fun switchPalette(): SwitchPalette {
     val palette = LocalAppPalette.current
     val scheme = MaterialTheme.colorScheme
     val isDark = scheme.background.luminance() <= DarkLuminanceThreshold
-    val uncheckedBorder =
-        if (LocalMaterialYouEnabled.current) {
-            scheme.outline
-        } else {
-            lerp(palette.background, palette.textTertiary, OutlineStrength)
-        }
     val uncheckedThumb =
         if (isDark) {
             palette.textSecondary
@@ -201,7 +192,7 @@ private fun switchPalette(): SwitchPalette {
         checkedTrack = scheme.primary,
         checkedThumb = scheme.onPrimary,
         uncheckedTrack = scheme.surfaceContainerHighest,
-        uncheckedBorder = uncheckedBorder,
+        uncheckedBorder = palette.border,
         uncheckedThumb = uncheckedThumb,
         thumbEdge = thumbEdge,
         thumbShadow = Color.Black.copy(alpha = ThumbShadowAlpha),
