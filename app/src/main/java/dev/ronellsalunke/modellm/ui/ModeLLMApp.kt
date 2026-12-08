@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -16,7 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.FloatingToolbarScrollBehavior
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,6 +29,8 @@ import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneSt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -40,6 +41,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -72,6 +74,7 @@ import dev.ronellsalunke.modellm.ui.components.LocalTabPageActive
 import dev.ronellsalunke.modellm.ui.components.LocalWideLayout
 import dev.ronellsalunke.modellm.ui.components.MediumWidthBreakpoint
 import dev.ronellsalunke.modellm.ui.components.isControlShortcut
+import dev.ronellsalunke.modellm.ui.components.rememberFloatingTabBarScrollBehavior
 import dev.ronellsalunke.modellm.ui.labs.LabDetailScreen
 import dev.ronellsalunke.modellm.ui.labs.LabsScreen
 import dev.ronellsalunke.modellm.ui.licenses.LicensesScreen
@@ -213,6 +216,18 @@ private fun AppShellBody(
     val showBottomBar = !useRail && backStack.size == 1
     // A detail opened from another detail keeps its back button so the parent stays reachable.
     val showsDetailPane = directive.maxHorizontalPartitions >= 2 && backStack.size <= 2
+    val activeGridState = tabGridStates[pagerState.settledPage]
+    val canScrollActiveTab by
+        remember(activeGridState) {
+            derivedStateOf {
+                activeGridState.canScrollForward || activeGridState.canScrollBackward
+            }
+        }
+    val bottomBarScrollBehavior =
+        rememberFloatingTabBarScrollBehavior(
+            visible = showBottomBar,
+            restoreKey = pagerState.settledPage to canScrollActiveTab,
+        )
     CompositionLocalProvider(
         LocalCatalogShortcuts provides shortcuts,
         LocalNavigationAreaBottomPadding provides
@@ -239,16 +254,19 @@ private fun AppShellBody(
                     // change the tab under an open detail.
                     swipeEnabled = !useRail,
                     directive = directive,
+                    bottomBarScrollBehavior = bottomBarScrollBehavior,
                 )
-                if (showBottomBar) {
-                    FloatingTabBar(
-                        items = TabItems,
-                        selectedIndex = pagerState.targetPage,
-                        onSelect = onSelectTab,
-                        modifier = Modifier.align(Alignment.BottomCenter)
-                            .offset(y = -FloatingToolbarDefaults.ScreenOffset).zIndex(1f),
-                    )
-                }
+                FloatingTabBar(
+                    items = TabItems,
+                    selectedIndex = pagerState.targetPage,
+                    onSelect = onSelectTab,
+                    visible = showBottomBar,
+                    pagePosition = {
+                        pagerState.currentPage + pagerState.currentPageOffsetFraction
+                    },
+                    scrollBehavior = bottomBarScrollBehavior,
+                    modifier = Modifier.align(Alignment.BottomCenter).zIndex(1f),
+                )
             }
         }
     }
@@ -263,6 +281,7 @@ private fun AppNavDisplay(
     tabGridStates: List<LazyGridState>,
     swipeEnabled: Boolean,
     directive: PaneScaffoldDirective,
+    bottomBarScrollBehavior: FloatingToolbarScrollBehavior,
 ) {
     val listDetailStrategy = rememberListDetailSceneStrategy<NavKey>(
         directive = directive,
@@ -288,8 +307,14 @@ private fun AppNavDisplay(
             listOf(saveableStateDecorator, viewModelStoreDecorator)
         }
     val entries: (NavKey) -> NavEntry<NavKey> =
-        remember(navigator, pagerState, tabGridStates, swipeEnabled) {
-            appEntries(navigator, pagerState, tabGridStates, swipeEnabled)
+        remember(navigator, pagerState, tabGridStates, swipeEnabled, bottomBarScrollBehavior) {
+            appEntries(
+                navigator = navigator,
+                pagerState = pagerState,
+                tabGridStates = tabGridStates,
+                swipeEnabled = swipeEnabled,
+                bottomBarScrollBehavior = bottomBarScrollBehavior,
+            )
         }
     val decoratedEntries = rememberDecoratedNavEntries(
         backStack = backStack,
@@ -339,6 +364,7 @@ private fun appEntries(
     pagerState: PagerState,
     tabGridStates: List<LazyGridState>,
     swipeEnabled: Boolean,
+    bottomBarScrollBehavior: FloatingToolbarScrollBehavior,
 ) = entryProvider {
     entry(
         key = TabsRoute,
@@ -348,7 +374,7 @@ private fun appEntries(
             },
         ),
     ) {
-        TabsPager(pagerState, tabGridStates, navigator, swipeEnabled)
+        TabsPager(pagerState, tabGridStates, navigator, swipeEnabled, bottomBarScrollBehavior)
     }
     entry<SettingsRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
         SettingsScreen(
@@ -401,10 +427,12 @@ private fun TabsPager(
     tabGridStates: List<LazyGridState>,
     navigator: AppNavigator,
     swipeEnabled: Boolean,
+    scrollBehavior: FloatingToolbarScrollBehavior,
 ) {
+    val nestedScrollModifier = if (swipeEnabled) Modifier.nestedScroll(scrollBehavior) else Modifier
     HorizontalPager(
         state = pagerState,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().then(nestedScrollModifier),
         beyondViewportPageCount = TabItems.size - 1,
         userScrollEnabled = swipeEnabled,
         key = { it },

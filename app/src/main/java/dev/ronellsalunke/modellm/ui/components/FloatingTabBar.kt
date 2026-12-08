@@ -1,61 +1,153 @@
 package dev.ronellsalunke.modellm.ui.components
 
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColor
+import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.Transition
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateTo
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.FloatingToolbarExitDirection
+import androidx.compose.material3.FloatingToolbarScrollBehavior
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButtonColors
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberTooltipState
-import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
-import androidx.compose.material3.ToggleButtonShapes
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import dev.ronellsalunke.modellm.ui.theme.Dimens
 import dev.ronellsalunke.modellm.ui.theme.LocalAppPalette
 import dev.ronellsalunke.modellm.ui.theme.ModelsDevShapes
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
 
 /** Bottom space the lists must leave so their last row can scroll above the floating bar. */
 val FloatingTabBarClearance =
     FloatingToolbarDefaults.ContainerSize + FloatingToolbarDefaults.ScreenOffset + Dimens.sm
 
+private val TabIndicatorCornerRadius = 6.dp
+private const val IconInitialScale = 0.8f
+private const val PressedTabScale = 0.96f
+private const val RestoreInterruptThresholdPx = 0.5f
+
 data class FloatingTabItem(val label: String, val icon: ImageVector)
 
 /**
- * Floating pill navigation bar built on Material 3's [HorizontalFloatingToolbar] and
- * [ToggleButton]. The selected item shows an icon and uses the toolbar's default container styling.
+ * Creates a bottom-exiting [FloatingToolbarScrollBehavior] for [FloatingTabBar] that resets when
+ * the bar becomes [visible] again and animates back into view whenever [restoreKey] changes.
+ */
+@Composable
+fun rememberFloatingTabBarScrollBehavior(
+    visible: Boolean,
+    restoreKey: Any? = Unit,
+): FloatingToolbarScrollBehavior {
+    val scrollBehavior =
+        FloatingToolbarDefaults.exitAlwaysScrollBehavior(
+            exitDirection = FloatingToolbarExitDirection.Bottom,
+        )
+    val latestVisible by rememberUpdatedState(visible)
+    val restoreSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    LaunchedEffect(scrollBehavior, visible) {
+        if (visible) {
+            scrollBehavior.state.offset = 0f
+        }
+    }
+    LaunchedEffect(scrollBehavior, restoreKey) {
+        if (latestVisible && scrollBehavior.state.offset < 0f) {
+            var expected = scrollBehavior.state.offset
+            AnimationState(initialValue = expected).animateTo(
+                targetValue = 0f,
+                animationSpec = restoreSpec,
+            ) {
+                if (abs(scrollBehavior.state.offset - expected) > RestoreInterruptThresholdPx) {
+                    cancelAnimation()
+                } else {
+                    scrollBehavior.state.offset = value
+                    expected = scrollBehavior.state.offset
+                }
+            }
+        }
+    }
+    return scrollBehavior
+}
+
+/**
+ * Floating pill navigation bar built on Material 3's [HorizontalFloatingToolbar]. A sliding
+ * indicator tracks [pagePosition] (or animates to [selectedIndex] when omitted) while the active
+ * tab smoothly reveals its icon.
  */
 @Composable
 fun FloatingTabBar(
@@ -63,14 +155,65 @@ fun FloatingTabBar(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    visible: Boolean = true,
+    pagePosition: (() -> Float)? = null,
+    scrollBehavior: FloatingToolbarScrollBehavior? = null,
 ) {
-    // Fixed tab shape. It matches the radius the toggle would morph to when pressed, so the
-    // selected tab keeps one shape and never animates between corner sizes.
-    val tabShape = ToggleButtonDefaults.pressedShape
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter =
+            slideInVertically(
+                animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                initialOffsetY = { it },
+            ) + fadeIn(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()),
+        exit =
+            slideOutVertically(
+                animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                targetOffsetY = { it },
+            ) + fadeOut(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()),
+    ) {
+        FloatingTabBarContent(
+            items = items,
+            selectedIndex = selectedIndex,
+            onSelect = onSelect,
+            pagePosition = pagePosition,
+            scrollBehavior = scrollBehavior,
+        )
+    }
+}
+
+@Composable
+private fun rememberTabIndicatorPosition(
+    selectedIndex: Int,
+    pagePosition: (() -> Float)?,
+): () -> Float {
+    if (pagePosition != null) return pagePosition
+    val animatedIndex =
+        animateFloatAsState(
+            targetValue = selectedIndex.toFloat(),
+            animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+            label = "FloatingTabIndicatorPosition",
+        )
+    return { animatedIndex.value }
+}
+
+@Composable
+private fun FloatingTabBarContent(
+    items: List<FloatingTabItem>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    pagePosition: (() -> Float)?,
+    scrollBehavior: FloatingToolbarScrollBehavior?,
+) {
+    val tabShape = ModelsDevShapes.medium
+    val colors = ToggleButtonDefaults.colors()
+    val resolvedPosition = rememberTabIndicatorPosition(selectedIndex, pagePosition)
+
     HorizontalFloatingToolbar(
         expanded = true,
         modifier =
-            modifier
+            Modifier.padding(bottom = FloatingToolbarDefaults.ScreenOffset)
                 .windowInsetsPadding(
                     // Ignore the keyboard so the bar stays behind it while you type.
                     WindowInsets.safeDrawing
@@ -78,40 +221,206 @@ fun FloatingTabBar(
                         .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
                 )
                 .selectableGroup(),
+        scrollBehavior = scrollBehavior,
         shape = ModelsDevShapes.extraLarge,
     ) {
-        items.forEachIndexed { index, item ->
-            val selected = index == selectedIndex
-            ToggleButton(
-                checked = selected,
-                onCheckedChange = { onSelect(index) },
-                modifier =
-                    Modifier.pointerHoverIcon(PointerIcon.Hand).semantics {
-                        role = Role.Tab
-                        this.selected = selected
-                    },
-                icon =
-                    if (selected) {
-                        { Icon(imageVector = item.icon, contentDescription = null) }
-                    } else {
-                        null
-                    },
-                // One radius for every state so the tab does not morph when pressed.
-                shapes =
-                    ToggleButtonShapes(
-                        shape = tabShape,
-                        pressedShape = tabShape,
-                        checkedShape = tabShape,
-                    ),
-            ) {
-                Text(
-                    text = item.label,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+        FloatingTabRow(
+            tabCount = items.size,
+            indicatorColor = colors.checkedContainerColor,
+            positionProvider = resolvedPosition,
+        ) {
+            items.forEachIndexed { index, item ->
+                FloatingTab(
+                    item = item,
+                    selected = index == selectedIndex,
+                    colors = colors,
+                    shape = tabShape,
+                    onClick = { onSelect(index) },
                 )
             }
         }
     }
+}
+
+@Composable
+private fun FloatingTabRow(
+    tabCount: Int,
+    indicatorColor: Color,
+    positionProvider: () -> Float,
+    content: @Composable () -> Unit,
+) {
+    val tabBounds = remember(tabCount) { Array(tabCount) { Rect.Zero } }
+    Layout(
+        modifier =
+            Modifier.drawBehind {
+                drawSlidingTabIndicator(
+                    tabBounds = tabBounds,
+                    position = positionProvider(),
+                    color = indicatorColor,
+                    cornerRadiusPx = TabIndicatorCornerRadius.toPx(),
+                )
+            },
+        content = content,
+    ) { measurables, constraints ->
+        val looseConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+        val placeables = measurables.map { it.measure(looseConstraints) }
+        val totalWidth = placeables.sumOf { it.width }
+        val maxHeight = placeables.maxOfOrNull { it.height } ?: 0
+        val pillHeight = minOf(ToggleButtonDefaults.MinHeight.toPx(), maxHeight.toFloat())
+        val pillTop = (maxHeight - pillHeight) / 2f
+        val pillBottom = pillTop + pillHeight
+        var x = 0
+        placeables.forEachIndexed { index, placeable ->
+            val visualLeft =
+                if (layoutDirection == LayoutDirection.Rtl) totalWidth - x - placeable.width else x
+            tabBounds[index] =
+                Rect(
+                    left = visualLeft.toFloat(),
+                    top = pillTop,
+                    right = (visualLeft + placeable.width).toFloat(),
+                    bottom = pillBottom,
+                )
+            x += placeable.width
+        }
+        layout(totalWidth, maxHeight) {
+            var placeX = 0
+            placeables.forEach { placeable ->
+                placeable.placeRelative(placeX, (maxHeight - placeable.height) / 2)
+                placeX += placeable.width
+            }
+        }
+    }
+}
+
+@Composable
+private fun FloatingTab(
+    item: FloatingTabItem,
+    selected: Boolean,
+    colors: ToggleButtonColors,
+    shape: Shape,
+    onClick: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val selectedTransition = updateTransition(targetState = selected, label = "FloatingTabSelected")
+    val contentColor by
+        selectedTransition.animateColor(
+            transitionSpec = { MaterialTheme.motionScheme.fastEffectsSpec() },
+            label = "FloatingTabContentColor",
+        ) { isSelected ->
+            if (isSelected) colors.checkedContentColor else colors.contentColor
+        }
+    val pressScale =
+        animateFloatAsState(
+            targetValue = if (pressed) PressedTabScale else 1f,
+            animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+            label = "FloatingTabPressScale",
+        )
+    Box(
+        modifier =
+            Modifier.minimumInteractiveComponentSize()
+                .defaultMinSize(minHeight = ToggleButtonDefaults.MinHeight)
+                .clip(shape)
+                .selectable(
+                    selected = selected,
+                    interactionSource = interactionSource,
+                    indication = ripple(),
+                    role = Role.Tab,
+                    onClick = onClick,
+                )
+                .pointerHoverIcon(PointerIcon.Hand),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier =
+                Modifier.graphicsLayer {
+                        val scale = pressScale.value
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    .padding(horizontal = Dimens.lg, vertical = Dimens.sm),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FloatingTabIcon(
+                icon = item.icon,
+                selectedTransition = selectedTransition,
+                tint = contentColor,
+            )
+            Text(
+                text = item.label,
+                color = contentColor,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun FloatingTabIcon(
+    icon: ImageVector,
+    selectedTransition: Transition<Boolean>,
+    tint: Color,
+) {
+    selectedTransition.AnimatedVisibility(
+        visible = { it },
+        enter =
+            expandHorizontally(
+                animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                expandFrom = Alignment.Start,
+            ) + fadeIn(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()) +
+                scaleIn(
+                    animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                    initialScale = IconInitialScale,
+                ),
+        exit =
+            shrinkHorizontally(
+                animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                shrinkTowards = Alignment.Start,
+            ) + fadeOut(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()) +
+                scaleOut(
+                    animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                    targetScale = IconInitialScale,
+                ),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(ToggleButtonDefaults.IconSize),
+            )
+            Spacer(Modifier.width(ToggleButtonDefaults.IconSpacing))
+        }
+    }
+}
+
+private fun DrawScope.drawSlidingTabIndicator(
+    tabBounds: Array<Rect>,
+    position: Float,
+    color: Color,
+    cornerRadiusPx: Float,
+) {
+    if (tabBounds.isEmpty()) return
+    val clamped = position.coerceIn(0f, tabBounds.lastIndex.toFloat())
+    val lower = floor(clamped).toInt()
+    val upper = ceil(clamped).toInt()
+    val lowerRect = tabBounds[lower]
+    val upperRect = tabBounds[upper]
+    if (lowerRect.isEmpty || upperRect.isEmpty) return
+    val fraction = clamped - lower
+    val left = lerp(lowerRect.left, upperRect.left, fraction)
+    val right = lerp(lowerRect.right, upperRect.right, fraction)
+    val top = lerp(lowerRect.top, upperRect.top, fraction)
+    val bottom = lerp(lowerRect.bottom, upperRect.bottom, fraction)
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(left, top),
+        size = Size(right - left, bottom - top),
+        cornerRadius = CornerRadius(cornerRadiusPx, cornerRadiusPx),
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
