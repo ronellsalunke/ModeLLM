@@ -9,7 +9,6 @@ gradlew.bat assembleDebug
 gradlew.bat test
 gradlew.bat detekt
 gradlew.bat detektDebug                    # Also runs type-resolved rules
-gradlew.bat connectedDebugAndroidTest      # Requires a connected device or emulator
 gradlew.bat :app:generateBaselineProfile   # Requires API 28+ device
 ```
 

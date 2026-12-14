@@ -39,8 +39,6 @@ android {
         targetSdk = 37
         versionCode = 6
         versionName = "1.0.4"
-
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -137,10 +135,5 @@ dependencies {
 
     testImplementation(libs.junit)
     baselineProfile(project(":baselineprofile"))
-    androidTestImplementation(platform(libs.androidx.compose.bom))
-    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
-    androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(libs.androidx.junit)
-    debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
