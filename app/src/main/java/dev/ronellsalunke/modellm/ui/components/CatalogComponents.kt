@@ -160,8 +160,8 @@ fun rememberExternalLinkOpener(): (String) -> Unit {
         { url ->
             try {
                 val scheme = url.toUri().scheme
-                if (scheme != "https" && scheme != "http") {
-                    throw IllegalArgumentException("Unsupported URL scheme: $scheme")
+                require(scheme == "https" || scheme == "http") {
+                    "Unsupported URL scheme: $scheme"
                 }
                 handler.openUri(url)
             } catch (_: IllegalArgumentException) {

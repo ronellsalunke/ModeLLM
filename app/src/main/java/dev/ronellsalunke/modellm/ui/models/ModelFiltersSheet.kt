@@ -30,12 +30,11 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
@@ -75,6 +74,12 @@ private fun <T> Set<T>.toggle(value: T): Set<T> = if (value in this) this - valu
  * Filter sheet. Bottom sheet on compact windows; side sheet on medium and larger windows, where
  * a bottom sheet would leave the catalog hidden behind a stretched surface.
  */
+private class FilterSheetSearchState(
+    val providerQuery: MutableState<String>,
+    val labQuery: MutableState<String>,
+    val showLabs: MutableState<Boolean>,
+)
+
 @Composable
 fun ModelFiltersSheet(
     filters: ModelFilters,
@@ -83,9 +88,12 @@ fun ModelFiltersSheet(
     onDismiss: () -> Unit,
     onUpdateFilters: ((ModelFilters) -> ModelFilters) -> Unit,
 ) {
-    var providerQuery by rememberSaveable { mutableStateOf("") }
-    var labQuery by rememberSaveable { mutableStateOf("") }
-    var showLabs by rememberSaveable { mutableStateOf(true) }
+    val providerQuery = rememberSaveable { mutableStateOf("") }
+    val labQuery = rememberSaveable { mutableStateOf("") }
+    val showLabs = rememberSaveable { mutableStateOf(true) }
+    val searchState = remember(providerQuery, labQuery, showLabs) {
+        FilterSheetSearchState(providerQuery, labQuery, showLabs)
+    }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     DisposableEffect(focusManager, keyboardController) {
@@ -104,12 +112,7 @@ fun ModelFiltersSheet(
                     labs = labs,
                     onHide = onDismiss,
                     onUpdateFilters = onUpdateFilters,
-                    providerQuery = providerQuery,
-                    onProviderQueryChange = { providerQuery = it },
-                    labQuery = labQuery,
-                    onLabQueryChange = { labQuery = it },
-                    showLabs = showLabs,
-                    onShowLabsChange = { showLabs = it },
+                    searchState = searchState,
                     modifier = Modifier.fillMaxSize().imePadding(),
                 )
             }
@@ -121,12 +124,7 @@ fun ModelFiltersSheet(
                     labs = labs,
                     onHide = onHide,
                     onUpdateFilters = onUpdateFilters,
-                    providerQuery = providerQuery,
-                    onProviderQueryChange = { providerQuery = it },
-                    labQuery = labQuery,
-                    onLabQueryChange = { labQuery = it },
-                    showLabs = showLabs,
-                    onShowLabsChange = { showLabs = it },
+                    searchState = searchState,
                     modifier =
                         Modifier.fillMaxWidth()
                             .fillMaxHeight(SheetMaxHeightFraction)
@@ -170,14 +168,12 @@ private fun FilterSheetContent(
     labs: List<Lab>,
     onHide: () -> Unit,
     onUpdateFilters: ((ModelFilters) -> ModelFilters) -> Unit,
-    providerQuery: String,
-    onProviderQueryChange: (String) -> Unit,
-    labQuery: String,
-    onLabQueryChange: (String) -> Unit,
-    showLabs: Boolean,
-    onShowLabsChange: (Boolean) -> Unit,
+    searchState: FilterSheetSearchState,
     modifier: Modifier = Modifier,
 ) {
+    val providerQuery = searchState.providerQuery.value
+    val labQuery = searchState.labQuery.value
+    val showLabs = searchState.showLabs.value
     val visibleLabs = remember(labs, labQuery) {
         labs.filter { it.name.contains(labQuery, true) || it.id.contains(labQuery, true) }
     }
@@ -205,8 +201,14 @@ private fun FilterSheetContent(
                     labsCount = labs.size,
                     providersCount = providers.size,
                     query = if (showLabs) labQuery else providerQuery,
-                    onToggleLabs = onShowLabsChange,
-                    onQueryChange = if (showLabs) onLabQueryChange else onProviderQueryChange,
+                    onToggleLabs = { searchState.showLabs.value = it },
+                    onQueryChange = {
+                        if (showLabs) {
+                            searchState.labQuery.value = it
+                        } else {
+                            searchState.providerQuery.value = it
+                        }
+                    },
                 )
             }
             filterEntityItems(showLabs, visibleLabs, visibleProviders, filters, onUpdateFilters)
@@ -215,8 +217,8 @@ private fun FilterSheetContent(
         FilterActionButtons(
             onReset = {
                 onUpdateFilters { ModelFilters() }
-                onProviderQueryChange("")
-                onLabQueryChange("")
+                searchState.providerQuery.value = ""
+                searchState.labQuery.value = ""
             },
             onDone = onHide,
         )

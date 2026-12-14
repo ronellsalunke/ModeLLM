@@ -5,7 +5,7 @@
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.3-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
 
-An offline-first Android client for [models.dev](https://models.dev)
+ModeLLM browses the [models.dev](https://models.dev) AI model catalog offline on Android.
 
 ## Screenshots
 
@@ -20,29 +20,14 @@ An offline-first Android client for [models.dev](https://models.dev)
   </tr>
 </table>
 
-
-## Tech stack
-
-| Area | Technology |
-|---|---|
-| UI | Jetpack Compose, Material 3 |
-| Architecture | MVVM, unidirectional data flow, single activity |
-| Persistence | Room with FTS4 full-text search |
-| Networking | Ktor Client with OkHttp, kotlinx.serialization |
-| Dependency injection | Koin |
-| Async | Coroutines and Flow |
-| Images | Coil 3 with SVG support |
-| Background work | WorkManager |
-| Settings | DataStore Preferences |
-| Licenses | AboutLibraries |
-| Navigation | Navigation Compose with type-safe routes |
-
 ## Requirements
 
-- Android Studio with support for Android Gradle Plugin 9.4
-- JDK 17 or later
+- Android Studio with Android Gradle Plugin 9.4 support
+- JDK 17 or newer on `PATH` or `JAVA_HOME` for the Gradle wrapper
 - Android SDK 37.2
-- A device or emulator running Android 7.0 (API 24) or later
+- An Android 7.0 (API 24) or newer device or emulator
+
+Gradle provisions JDK 25 automatically for the build daemon.
 
 ## Build and run
 
@@ -54,9 +39,11 @@ cd ModeLLM
 ./gradlew assembleDebug
 ```
 
+Use `gradlew.bat` instead of `./gradlew` on Windows.
+
 ## Release builds
 
-Create `keystore.properties` in the repository root. Git ignores this file.
+Create `keystore.properties` in the repository root to sign a release build:
 
 ```properties
 storeFile=path/to/your-keystore.jks
@@ -65,57 +52,28 @@ keyAlias=your-key-alias
 keyPassword=your-key-password
 ```
 
+Provide non-empty values for all four keys.
+An incomplete `keystore.properties` file aborts Gradle configuration for every task.
+Omit `keystore.properties` to build an unsigned release APK.
+
 Build the release APK:
 
 ```bash
 ./gradlew assembleRelease
 ```
 
-Without `keystore.properties`, the build skips the release signing configuration and produces an unsigned APK.
+## Contribute
 
-## Project structure
-
-```text
-app/src/main/java/dev/ronellsalunke/modellm/
-├── data/
-│   ├── local/        Room database, entities, DAOs, and FTS tables
-│   ├── remote/       Ktor client, DTOs, and catalog payload
-│   ├── mapper/       DTO to entity to domain mapping
-│   ├── repository/   Catalog repository and sync state
-│   ├── settings/     DataStore preferences
-│   └── sync/         WorkManager worker and scheduler
-├── di/               Koin modules
-└── ui/
-    ├── components/   Shared Compose components
-    ├── labs/         Lab list and detail
-    ├── licenses/     Third-party license list
-    ├── models/       Model list, filters, and detail
-    ├── navigation/   Type-safe routes
-    ├── providers/    Provider list and detail
-    ├── settings/     Settings and about
-    └── theme/        Colors, type, shapes, and dimensions
-```
-
-## Contributing
-
-1. Fork the repository.
-2. Create a branch for your change.
-3. Make your change and keep it focused.
-4. Run `./gradlew test detekt` and build the app.
-5. Open a pull request.
-
-Match the existing Compose and data-layer patterns.
+Run `./gradlew test detekt` before you open a pull request.
 Report bugs and request features in [GitHub Issues](https://github.com/ronellsalunke/ModeLLM/issues).
 
 ## Credits
 
-- Catalog data and logos: [models.dev](https://models.dev)
-- Fonts: Rubik and IBM Plex Mono, licensed under the SIL Open Font License
-- License metadata: [AboutLibraries](https://github.com/mikepenz/AboutLibraries)
-- Built with [Android Jetpack](https://developer.android.com/jetpack)
+- [models.dev](https://models.dev) provides the catalog data and logos.
+- Rubik and IBM Plex Mono use the SIL Open Font License 1.1.
 
 ## License
 
-ModeLLM is released under the [MIT License](LICENSE).
+The [MIT License](LICENSE) covers ModeLLM.
 
 Copyright (c) 2026 Ronell Salunke

@@ -54,12 +54,12 @@ fun FactGrid(facts: List<Fact>, compactColumns: Int = 1) {
             }
         val rows =
             buildList {
-                var row = mutableListOf<Fact>()
+                val row = mutableListOf<Fact>()
                 facts.forEach { fact ->
                     if (fact.fullWidth || fact.newRow) {
                         if (row.isNotEmpty()) {
-                            add(row)
-                            row = mutableListOf()
+                            add(row.toList())
+                            row.clear()
                         }
                     }
                     if (fact.fullWidth) {
@@ -67,12 +67,12 @@ fun FactGrid(facts: List<Fact>, compactColumns: Int = 1) {
                     } else {
                         row.add(fact)
                         if (row.size == columns) {
-                            add(row)
-                            row = mutableListOf()
+                            add(row.toList())
+                            row.clear()
                         }
                     }
                 }
-                if (row.isNotEmpty()) add(row)
+                if (row.isNotEmpty()) add(row.toList())
             }
         Column(Modifier.border(1.dp, LocalAppPalette.current.border, MaterialTheme.shapes.small)) {
             rows.forEachIndexed { index, row ->

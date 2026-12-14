@@ -1,3 +1,4 @@
+import dev.detekt.gradle.DetektCreateBaselineTask
 import java.util.Properties
 
 plugins {
@@ -83,8 +84,13 @@ baselineProfile {
 detekt {
     buildUponDefaultConfig = true
     config.setFrom(rootProject.files("config/detekt/detekt.yml"))
+    baseline.unsetConvention()
     parallel = true
     basePath.set(projectDir)
+}
+
+tasks.withType<DetektCreateBaselineTask>().configureEach {
+    enabled = false
 }
 
 dependencies {

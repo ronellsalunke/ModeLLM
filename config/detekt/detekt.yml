@@ -17,7 +17,73 @@ complexity:
     ignoreAnnotatedFunctions:
       - 'Preview'
 
+coroutines:
+  InjectDispatcher:
+    # The app uses Dispatchers.IO and Dispatchers.Default directly without a DI wrapper.
+    active: false
+
 style:
+  ForbiddenMethodCall:
+    active: true
+    excludes:
+      - '**/ui/theme/**'
+    methods:
+      - value: 'androidx.compose.ui.graphics.Color(kotlin.Long)'
+        reason: 'Define palette colors in ui/theme and read LocalAppPalette.'
+      - value: 'androidx.compose.ui.graphics.Color(kotlin.Int)'
+        reason: 'Define palette colors in ui/theme and read LocalAppPalette.'
+  ForbiddenSuppress:
+    active: true
+    rules:
+      - 'all'
+      - 'detekt'
+      - 'detekt:all'
+      - 'detekt.all'
+      - 'comments'
+      - 'detekt:comments'
+      - 'detekt.comments'
+      - 'complexity'
+      - 'detekt:complexity'
+      - 'detekt.complexity'
+      - 'coroutines'
+      - 'detekt:coroutines'
+      - 'detekt.coroutines'
+      - 'empty-blocks'
+      - 'detekt:empty-blocks'
+      - 'detekt.empty-blocks'
+      - 'exceptions'
+      - 'detekt:exceptions'
+      - 'detekt.exceptions'
+      - 'naming'
+      - 'detekt:naming'
+      - 'detekt.naming'
+      - 'performance'
+      - 'detekt:performance'
+      - 'detekt.performance'
+      - 'potential-bugs'
+      - 'detekt:potential-bugs'
+      - 'detekt.potential-bugs'
+      - 'style'
+      - 'detekt:style'
+      - 'detekt.style'
+      - 'CyclomaticComplexMethod'
+      - 'DoubleMutabilityForCollection'
+      - 'ForbiddenMethodCall'
+      - 'ForbiddenSuppress'
+      - 'LargeClass'
+      - 'LongMethod'
+      - 'LongParameterList'
+      - 'MagicNumber'
+      - 'MaxLineLength'
+      - 'NestedBlockDepth'
+      - 'ReturnCount'
+      - 'SwallowedException'
+      - 'ThrowsCount'
+      - 'TooGenericExceptionCaught'
+      - 'TooManyFunctions'
+      - 'UnsafeCallOnNullableType'
+      - 'UseRequire'
+      - 'WildcardImport'
   MaxLineLength:
     active: true
     # Android Kotlin style guide column limit.

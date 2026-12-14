@@ -19,17 +19,33 @@ class CanonicalCatalogBuilder {
     fun build(payload: CatalogPayload): CanonicalCatalogSnapshot {
         val modelItems =
             payload.searchIndex
-                .filter { it.type == "model" && !it.id.isNullOrBlank() }
-                .associateBy { it.id!!.lowercase() }
+                .mapNotNull { item ->
+                    val id =
+                        item.id?.takeIf { item.type == "model" && it.isNotBlank() }
+                            ?: return@mapNotNull null
+                    id.lowercase() to item
+                }
+                .toMap()
         val labItems =
             payload.searchIndex
-                .filter { it.type == "lab" && !it.id.isNullOrBlank() }
-                .associateBy { it.id!!.lowercase() }
+                .mapNotNull { item ->
+                    val id =
+                        item.id?.takeIf { item.type == "lab" && it.isNotBlank() }
+                            ?: return@mapNotNull null
+                    id.lowercase() to item
+                }
+                .toMap()
         val canonicalModels =
             payload.canonicalModels.entries.associateBy({ it.key.lowercase() }, { it.value })
 
         val canonicalRegistry = buildCanonicalRegistry(payload)
-        val providers = payload.providers.filter { !it.id.isNullOrBlank() }.associateBy { it.id!! }
+        val providers =
+            payload.providers
+                .mapNotNull { provider ->
+                    val id = provider.id?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                    id to provider
+                }
+                .toMap()
         val variants = collectVariants(providers, canonicalRegistry)
 
         val links =

@@ -100,20 +100,19 @@ import dev.ronellsalunke.modellm.ui.theme.LocalAppPalette
 import dev.ronellsalunke.modellm.ui.util.ModelsDevLinks
 import kotlinx.coroutines.launch
 
-private val TabItems = listOf(
-    FloatingTabItem("Models", Icons.Default.SmartToy),
-    FloatingTabItem("Providers", Icons.Default.Storage),
-    FloatingTabItem("Labs", Icons.Default.Science),
-)
+private enum class CatalogTab(
+    val item: FloatingTabItem,
+    val placeholder: String,
+) {
+    Models(FloatingTabItem("Models", Icons.Default.SmartToy), "Select a model"),
+    Providers(FloatingTabItem("Providers", Icons.Default.Storage), "Select a provider"),
+    Labs(FloatingTabItem("Labs", Icons.Default.Science), "Select a lab"),
+}
 
-private val TabPlaceholders = listOf("Select a model", "Select a provider", "Select a lab")
+private val TabItems = CatalogTab.entries.map(CatalogTab::item)
 
 private val BackSwipeMaxShift = 24.dp
 private const val BackSwipeMinScale = 0.92f
-
-private const val ModelsPage = 0
-private const val ProvidersPage = 1
-private const val LabsPage = 2
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
@@ -150,7 +149,7 @@ private fun AppShell(
     directive: PaneScaffoldDirective,
     onAssistWebUri: (String?) -> Unit,
 ) {
-    val pagerState = rememberPagerState(pageCount = { TabItems.size })
+    val pagerState = rememberPagerState(pageCount = { CatalogTab.entries.size })
     val modelsGridState = rememberLazyGridState()
     val providersGridState = rememberLazyGridState()
     val labsGridState = rememberLazyGridState()
@@ -292,9 +291,9 @@ private fun AppNavDisplay(
     val backEventState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
     NavigationBackHandler(
         state = backEventState,
-        isBackEnabled = backStack.size == 1 && pagerState.currentPage != ModelsPage,
+        isBackEnabled = backStack.size == 1 && pagerState.currentPage != CatalogTab.Models.ordinal,
         onBackCompleted = {
-            scope.launch { pagerState.animateScrollToPage(ModelsPage) }
+            scope.launch { pagerState.animateScrollToPage(CatalogTab.Models.ordinal) }
         },
     )
     val saveableStateDecorator: NavEntryDecorator<NavKey> =
@@ -370,7 +369,9 @@ private fun appEntries(
         key = TabsRoute,
         metadata = ListDetailSceneStrategy.listPane(
             detailPlaceholder = {
-                DetailPlaceholder(TabPlaceholders.getOrElse(pagerState.currentPage) { "" })
+                DetailPlaceholder(
+                    CatalogTab.entries.getOrNull(pagerState.currentPage)?.placeholder.orEmpty()
+                )
             },
         ),
     ) {
@@ -433,7 +434,7 @@ private fun TabsPager(
     HorizontalPager(
         state = pagerState,
         modifier = Modifier.fillMaxSize().then(nestedScrollModifier),
-        beyondViewportPageCount = TabItems.size - 1,
+        beyondViewportPageCount = CatalogTab.entries.size - 1,
         userScrollEnabled = swipeEnabled,
         key = { it },
     ) { page ->
@@ -451,24 +452,23 @@ private fun TabPage(
     navigator: AppNavigator,
     gridState: LazyGridState,
 ) {
-    when (page) {
-        ModelsPage ->
+    when (CatalogTab.entries[page]) {
+        CatalogTab.Models ->
             ModelsListScreen(
                 onModelClick = { navigator.navigate(CanonicalModelDetailRoute(it.id)) },
                 onSettings = { navigator.navigate(SettingsRoute) },
                 gridState = gridState,
             )
-        ProvidersPage ->
+        CatalogTab.Providers ->
             ProvidersListScreen(
                 onProviderClick = { navigator.navigate(ProviderDetailRoute(it)) },
                 gridState = gridState,
             )
-        LabsPage ->
+        CatalogTab.Labs ->
             LabsScreen(
                 onLabClick = { navigator.navigate(LabDetailRoute(it)) },
                 gridState = gridState,
             )
-        else -> throw IllegalArgumentException("Invalid tab page index: $page")
     }
 }
 
@@ -479,12 +479,11 @@ private fun DetailPlaceholder(text: String) {
     }
 }
 
-private fun tabWebUri(page: Int): String? =
-    when (page) {
-        ModelsPage -> ModelsDevLinks.models()
-        ProvidersPage -> ModelsDevLinks.providers()
-        LabsPage -> ModelsDevLinks.labs()
-        else -> null
+private fun tabWebUri(page: Int): String =
+    when (CatalogTab.entries[page]) {
+        CatalogTab.Models -> ModelsDevLinks.models()
+        CatalogTab.Providers -> ModelsDevLinks.providers()
+        CatalogTab.Labs -> ModelsDevLinks.labs()
     }
 
 /** Switches tabs with Ctrl+1, Ctrl+2, and Ctrl+3; forwards other Ctrl shortcuts. */
@@ -492,18 +491,18 @@ private fun KeyEvent.tabShortcut(
     shortcuts: CatalogShortcutState,
     onSelectTab: (Int) -> Unit,
 ): Boolean {
-    val page =
+    val tab =
         when (key) {
-            Key.One -> ModelsPage
-            Key.Two -> ProvidersPage
-            Key.Three -> LabsPage
+            Key.One -> CatalogTab.Models
+            Key.Two -> CatalogTab.Providers
+            Key.Three -> CatalogTab.Labs
             else -> null
         }
     return when {
         !isControlShortcut() -> false
-        page == null -> shortcuts.handle(this)
+        tab == null -> shortcuts.handle(this)
         else -> {
-            onSelectTab(page)
+            onSelectTab(tab.ordinal)
             true
         }
     }
