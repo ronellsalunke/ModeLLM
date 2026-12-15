@@ -37,8 +37,8 @@ android {
         applicationId = "dev.ronellsalunke.modellm"
         minSdk = 24
         targetSdk = 37
-        versionCode = 6
-        versionName = "1.0.4"
+        versionCode = 7
+        versionName = "1.0.5"
     }
 
     signingConfigs {
