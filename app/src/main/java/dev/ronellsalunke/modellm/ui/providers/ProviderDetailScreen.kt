@@ -70,7 +70,11 @@ fun ProviderDetailScreen(providerId: String, onBack: () -> Unit, onModelClick: (
                     bottom = Dimens.xl + safeDrawingBottomPadding() + navigationAreaBottomPadding(),
                 ),
             ) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
+                item(
+                    key = "header",
+                    contentType = "header",
+                    span = { GridItemSpan(maxLineSpan) },
+                ) {
                     Column {
                         Spacer(Modifier.height(Dimens.lg))
                         ProviderFacts(provider, showIdentity = false)

@@ -14,13 +14,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
@@ -89,30 +89,29 @@ fun SettingsScreen(
     ) {
         SmallBackTopAppBar("Settings", onBack)
         CatalogDivider()
-        LazyColumn(
-            Modifier.weight(1f),
-            contentPadding = PaddingValues(
-                bottom = Dimens.xl + safeDrawingBottomPadding() + navigationAreaBottomPadding(),
-            ),
+        val bottomPadding =
+            Dimens.xl + safeDrawingBottomPadding() + navigationAreaBottomPadding()
+        Column(
+            Modifier.weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = bottomPadding),
         ) {
-            item {
-                AppearanceSettingsSection(
-                    state = state,
-                    wallpaperSupported = wallpaperSupported,
-                    onThemeSelect = viewModel::setThemeMode,
-                    onDynamicColorChange = viewModel::setDynamicColor,
-                )
-                Spacer(Modifier.height(Dimens.lg))
-                CatalogDivider()
-                CatalogSettingsSection(
-                    state = state,
-                    updated = updated,
-                    onRefresh = viewModel::refresh,
-                )
-                Spacer(Modifier.height(Dimens.lg))
-                CatalogDivider()
-                AboutSettingsSection(version = version, onLicenses = onLicenses)
-            }
+            AppearanceSettingsSection(
+                state = state,
+                wallpaperSupported = wallpaperSupported,
+                onThemeSelect = viewModel::setThemeMode,
+                onDynamicColorChange = viewModel::setDynamicColor,
+            )
+            Spacer(Modifier.height(Dimens.lg))
+            CatalogDivider()
+            CatalogSettingsSection(
+                state = state,
+                updated = updated,
+                onRefresh = viewModel::refresh,
+            )
+            Spacer(Modifier.height(Dimens.lg))
+            CatalogDivider()
+            AboutSettingsSection(version = version, onLicenses = onLicenses)
         }
     }
 }

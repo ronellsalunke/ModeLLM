@@ -128,7 +128,7 @@ private fun CanonicalModelDetailContent(
             bottom = Dimens.xl + safeDrawingBottomPadding() + navigationAreaBottomPadding(),
         ),
     ) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
+        item(key = "header", contentType = "header", span = { GridItemSpan(maxLineSpan) }) {
             Column {
                 CanonicalModelHeader(model)
                 FactGrid(facts, compactColumns = CompactGridColumns)
@@ -136,7 +136,11 @@ private fun CanonicalModelDetailContent(
                 if (providers.isEmpty()) EmptyState("No providers listed")
             }
         }
-        items(providers, key = { "${it.providerId}/${it.id}" }) { provider ->
+        items(
+            providers,
+            key = { "${it.providerId}/${it.id}" },
+            contentType = { "provider_model" },
+        ) { provider ->
             ProviderModelCard(provider, title = provider.providerName) {
                 onProviderModelClick(provider.providerId, provider.id)
             }

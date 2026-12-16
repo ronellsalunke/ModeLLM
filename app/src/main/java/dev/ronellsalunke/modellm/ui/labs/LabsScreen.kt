@@ -107,7 +107,10 @@ fun LabsScreen(
                     ),
             ) {
                 if (filteredLabs.isEmpty()) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
+                    item(
+                        key = "empty_state", contentType = "empty_state",
+                        span = { GridItemSpan(maxLineSpan) },
+                    ) {
                         LabsEmptyState(
                             syncState = state.syncState,
                             labs = state.labs,
@@ -118,7 +121,7 @@ fun LabsScreen(
                         )
                     }
                 }
-                items(filteredLabs, key = { it.id }) { lab ->
+                items(filteredLabs, key = { it.id }, contentType = { "lab" }) { lab ->
                     LabRow(lab = lab, onLabClick = onLabClick)
                 }
             }
@@ -227,14 +230,18 @@ fun LabDetailScreen(labId: String, onBack: () -> Unit, onModelClick: (String) ->
                 modifier = Modifier.weight(1f),
                 contentPadding = listPadding,
             ) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
+                item(
+                    key = "header",
+                    contentType = "header",
+                    span = { GridItemSpan(maxLineSpan) },
+                ) {
                     Column {
                         LabDetailHeader(lab)
                         SectionHeader("Models (${lab.modelCount})")
                         if (state.models.isEmpty()) EmptyState("No models listed")
                     }
                 }
-                items(state.models, key = { it.id }) { model ->
+                items(state.models, key = { it.id }, contentType = { "model" }) { model ->
                     CanonicalModelRow(model) { onModelClick(model.id) }
                 }
             }

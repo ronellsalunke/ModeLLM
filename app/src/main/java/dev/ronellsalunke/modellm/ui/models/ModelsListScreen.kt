@@ -220,7 +220,7 @@ private fun ActiveFiltersRow(
         contentPadding = PaddingValues(horizontal = Dimens.sm),
         horizontalArrangement = Arrangement.spacedBy(Dimens.sm),
     ) {
-        items(activeFilters, key = { it.key }) { filter ->
+        items(activeFilters, key = { it.key }, contentType = { "active_filter" }) { filter ->
             InputChip(
                 selected = true,
                 onClick = { onRemoveFilter(filter.remove) },
@@ -263,7 +263,11 @@ private fun ModelsListContent(
                 ),
         ) {
             if (state.models.isNullOrEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
+                item(
+                    key = "empty_state",
+                    contentType = "empty_state",
+                    span = { GridItemSpan(maxLineSpan) },
+                ) {
                     ModelsListEmptyState(
                         state = state,
                         hasSearchOrFilters = hasSearchOrFilters,

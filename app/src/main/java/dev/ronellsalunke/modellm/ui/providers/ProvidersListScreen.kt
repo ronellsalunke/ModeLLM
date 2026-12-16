@@ -93,7 +93,11 @@ fun ProvidersListScreen(
                     ),
             ) {
                 if (providers.isEmpty()) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
+                    item(
+                        key = "empty_state",
+                        contentType = "empty_state",
+                        span = { GridItemSpan(maxLineSpan) },
+                    ) {
                         ProvidersEmptyState(
                             query = query,
                             syncState = state.syncState,
@@ -104,7 +108,7 @@ fun ProvidersListScreen(
                         )
                     }
                 }
-                items(providers, key = { it.id }) { provider ->
+                items(providers, key = { it.id }, contentType = { "provider" }) { provider ->
                     ProviderRow(provider = provider, onProviderClick = onProviderClick)
                 }
             }

@@ -4,12 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -107,20 +107,16 @@ private fun ProviderModelDetailContent(
 ) {
     val facts = remember(model) { providerModelFacts(model) }
     val capabilities = remember(model) { model.capabilities() }
-    LazyColumn(
-        modifier,
-        contentPadding = PaddingValues(
-            bottom = Dimens.xl + safeDrawingBottomPadding() + navigationAreaBottomPadding(),
-        ),
+    val bottomPadding = Dimens.xl + safeDrawingBottomPadding() + navigationAreaBottomPadding()
+    Column(
+        modifier.verticalScroll(rememberScrollState()).padding(bottom = bottomPadding),
     ) {
-        item {
-            ProviderModelHeader(model)
-            FactGrid(facts, compactColumns = CompactGridColumns)
-            ModelModalitiesSection(model.inputModalities, model.outputModalities)
-            ModelPricingSection(model.cost)
-            ModelCapabilitiesSection(capabilities)
-            ModelReasoningSection(model.reasoningOptions)
-        }
+        ProviderModelHeader(model)
+        FactGrid(facts, compactColumns = CompactGridColumns)
+        ModelModalitiesSection(model.inputModalities, model.outputModalities)
+        ModelPricingSection(model.cost)
+        ModelCapabilitiesSection(capabilities)
+        ModelReasoningSection(model.reasoningOptions)
     }
 }
 

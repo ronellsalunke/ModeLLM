@@ -189,7 +189,7 @@ private fun FilterSheetContent(
             modifier = Modifier.padding(horizontal = Dimens.lg, vertical = Dimens.sm),
         )
         LazyColumn(Modifier.weight(1f)) {
-            item {
+            item(key = "filter_controls", contentType = "filter_controls") {
                 FilterOptionsSection(filters, onUpdateFilters)
                 KnowledgeCutoffSection(filters.knowledgeAfter) { cutoff ->
                     onUpdateFilters {
@@ -233,13 +233,17 @@ private fun LazyListScope.filterEntityItems(
     onUpdateFilters: ((ModelFilters) -> ModelFilters) -> Unit,
 ) {
     if (showLabs) {
-        items(visibleLabs, key = { "lab:${it.id}" }) { lab ->
+        items(visibleLabs, key = { "lab:${it.id}" }, contentType = { "lab_filter" }) { lab ->
             LabFilterRow(lab, lab.id in filters.labIds) {
                 onUpdateFilters { it.copy(labIds = it.labIds.toggle(lab.id)) }
             }
         }
     } else {
-        items(visibleProviders, key = { "provider:${it.id}" }) { provider ->
+        items(
+            visibleProviders,
+            key = { "provider:${it.id}" },
+            contentType = { "provider_filter" },
+        ) { provider ->
             ProviderFilterRow(provider, provider.id in filters.providerIds) {
                 onUpdateFilters {
                     it.copy(providerIds = it.providerIds.toggle(provider.id))
