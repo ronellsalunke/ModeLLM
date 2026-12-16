@@ -3,11 +3,11 @@ package dev.ronellsalunke.modellm.ui.components
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -41,26 +41,23 @@ fun ModalSideSheet(
             dismissOnClickOutside = false,
         ),
     ) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val panelWidth = minOf(SideSheetMaxWidth, maxWidth)
-            Row(Modifier.fillMaxSize()) {
-                Box(
-                    Modifier.weight(1f).fillMaxHeight().clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onDismiss,
-                    ).semantics { contentDescription = "Close sheet" }
-                )
-                Surface(
-                    modifier = modifier.width(panelWidth).fillMaxHeight(),
-                    color = LocalAppPalette.current.background,
-                    shape = RoundedCornerShape(
-                        topStart = SideSheetCornerRadius,
-                        bottomStart = SideSheetCornerRadius,
-                    ),
-                ) {
-                    content()
-                }
+        Row(Modifier.fillMaxSize()) {
+            Box(
+                Modifier.weight(1f).fillMaxHeight().clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ).semantics { contentDescription = "Close sheet" }
+            )
+            Surface(
+                modifier = modifier.widthIn(max = SideSheetMaxWidth).fillMaxWidth().fillMaxHeight(),
+                color = LocalAppPalette.current.background,
+                shape = RoundedCornerShape(
+                    topStart = SideSheetCornerRadius,
+                    bottomStart = SideSheetCornerRadius,
+                ),
+            ) {
+                content()
             }
         }
     }

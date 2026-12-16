@@ -1,7 +1,6 @@
 package dev.ronellsalunke.modellm.ui.licenses
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -64,17 +63,16 @@ fun LicensesScreen(onBack: () -> Unit) {
     ) {
         SmallBackTopAppBar("Licenses", onBack)
         CatalogDivider()
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            when {
-                loadedLibs == null -> EmptyState("Loading licenses…")
-                loadedLibs.libraries.isEmpty() -> EmptyState("No libraries listed")
-                else ->
-                    LicensesList(
-                        libs = loadedLibs,
-                        dialogLibraryId = dialogLibraryId,
-                        onDialogLibraryIdChange = { dialogLibraryId = it },
-                    )
-            }
+        when {
+            loadedLibs == null -> EmptyState("Loading licenses…")
+            loadedLibs.libraries.isEmpty() -> EmptyState("No libraries listed")
+            else ->
+                LicensesList(
+                    libs = loadedLibs,
+                    dialogLibraryId = dialogLibraryId,
+                    onDialogLibraryIdChange = { dialogLibraryId = it },
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                )
         }
     }
 }
@@ -85,6 +83,7 @@ private fun LicensesList(
     libs: Libs,
     dialogLibraryId: String?,
     onDialogLibraryIdChange: (String?) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val palette = LocalAppPalette.current
     val openLink = rememberExternalLinkOpener()
@@ -99,7 +98,7 @@ private fun LicensesList(
         sheetLibrary = null,
         onDialogLibraryChange = { onDialogLibraryIdChange(it?.uniqueId) },
         onSheetLibraryChange = {},
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier,
         contentPadding =
             PaddingValues(
                 bottom =

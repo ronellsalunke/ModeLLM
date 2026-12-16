@@ -3,14 +3,12 @@ package dev.ronellsalunke.modellm.ui.components
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.LockOpen
@@ -32,6 +30,7 @@ import dev.ronellsalunke.modellm.data.model.Capability
 import dev.ronellsalunke.modellm.data.model.Model
 import dev.ronellsalunke.modellm.ui.theme.Dimens
 import dev.ronellsalunke.modellm.ui.theme.LocalAppPalette
+import dev.ronellsalunke.modellm.ui.theme.ModelsDevShapes
 import dev.ronellsalunke.modellm.ui.theme.MonoLabelStyle
 import dev.ronellsalunke.modellm.ui.util.capabilityLabel
 import dev.ronellsalunke.modellm.ui.util.compactPricePair
@@ -45,6 +44,9 @@ fun Model.capabilities(): List<Capability> = buildList {
     if (temperature) add(Capability.Temperature)
 }
 
+private val CapabilityBoxSize = 24.dp
+private val CapabilityIconInset = 5.dp
+
 @Composable
 fun ProviderModelCard(model: Model, title: String = model.name, onClick: () -> Unit) {
     val capabilities = remember(model) { model.capabilities() }
@@ -56,8 +58,8 @@ fun ProviderModelCard(model: Model, title: String = model.name, onClick: () -> U
             Modifier.fillMaxWidth()
                 .heightIn(min = 96.dp)
                 .clickable(onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                .padding(horizontal = Dimens.lg, vertical = Dimens.md),
+            verticalArrangement = Arrangement.spacedBy(Dimens.xxs, Alignment.CenterVertically),
         ) {
             ProviderModelHeader(model, title)
             Text(
@@ -131,15 +133,13 @@ private fun capabilityIcon(capability: Capability): ImageVector =
 
 @Composable
 private fun CapabilityIcon(icon: ImageVector, label: String) {
-    Box(
-        Modifier.size(24.dp).border(1.dp, LocalAppPalette.current.border, RoundedCornerShape(4.dp)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            icon,
-            contentDescription = label,
-            modifier = Modifier.size(14.dp),
-            tint = LocalAppPalette.current.textSecondary,
-        )
-    }
+    Icon(
+        icon,
+        contentDescription = label,
+        modifier =
+            Modifier.size(CapabilityBoxSize)
+                .border(Dimens.hairline, LocalAppPalette.current.border, ModelsDevShapes.small)
+                .padding(CapabilityIconInset),
+        tint = LocalAppPalette.current.textSecondary,
+    )
 }

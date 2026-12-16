@@ -5,7 +5,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-val MediumWidthBreakpoint = 600.dp
 val MinGridCellWidth = 280.dp
 
 /** Bottom space a tab list must reserve for the navigation area. */

@@ -2,7 +2,6 @@ package dev.ronellsalunke.modellm.ui
 
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,6 +44,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.packInts
 import androidx.compose.ui.zIndex
+import androidx.window.core.layout.WindowSizeClass
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavEntry
@@ -73,7 +73,6 @@ import dev.ronellsalunke.modellm.ui.components.LocalDetailShowsBackButton
 import dev.ronellsalunke.modellm.ui.components.LocalNavigationAreaBottomPadding
 import dev.ronellsalunke.modellm.ui.components.LocalTabPageActive
 import dev.ronellsalunke.modellm.ui.components.LocalWideLayout
-import dev.ronellsalunke.modellm.ui.components.MediumWidthBreakpoint
 import dev.ronellsalunke.modellm.ui.components.isControlShortcut
 import dev.ronellsalunke.modellm.ui.components.rememberFloatingTabBarScrollBehavior
 import dev.ronellsalunke.modellm.ui.labs.LabDetailScreen
@@ -131,6 +130,10 @@ fun ModeLLMApp(
         }
     }
     val adaptiveInfo = currentWindowAdaptiveInfoV2()
+    val useRail =
+        adaptiveInfo.windowSizeClass.isWidthAtLeastBreakpoint(
+            WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND,
+        )
     val directive = remember(adaptiveInfo) {
         calculatePaneScaffoldDirective(adaptiveInfo).copy(horizontalPartitionSpacerSize = 0.dp)
     }
@@ -139,12 +142,13 @@ fun ModeLLMApp(
         color = LocalAppPalette.current.background,
         contentColor = MaterialTheme.colorScheme.onBackground,
     ) {
-        AppShell(backStack, navigator, directive, onAssistWebUri)
+        AppShell(useRail, backStack, navigator, directive, onAssistWebUri)
     }
 }
 
 @Composable
 private fun AppShell(
+    useRail: Boolean,
     backStack: NavBackStack<NavKey>,
     navigator: AppNavigator,
     directive: PaneScaffoldDirective,
@@ -183,22 +187,21 @@ private fun AppShell(
     // Restore root focus after navigation so app-wide shortcuts keep firing even when the
     // pushed screen holds no focus target of its own.
     SideEffect(backStack.size) { shortcuts.screenFocus.requestFocus() }
-    BoxWithConstraints(
-        Modifier.fillMaxSize().focusRequester(shortcuts.screenFocus)
-            .onPreviewKeyEvent { event -> event.tabShortcut(shortcuts, onSelectTab) }
-            .focusable(),
-    ) {
-        AppShellBody(
-            useRail = maxWidth >= MediumWidthBreakpoint,
-            backStack = backStack,
-            navigator = navigator,
-            pagerState = pagerState,
-            tabGridStates = tabGridStates,
-            directive = directive,
-            shortcuts = shortcuts,
-            onSelectTab = onSelectTab,
-        )
-    }
+    AppShellBody(
+        useRail = useRail,
+        backStack = backStack,
+        navigator = navigator,
+        pagerState = pagerState,
+        tabGridStates = tabGridStates,
+        directive = directive,
+        shortcuts = shortcuts,
+        onSelectTab = onSelectTab,
+        modifier =
+            Modifier.fillMaxSize()
+                .focusRequester(shortcuts.screenFocus)
+                .onPreviewKeyEvent { event -> event.tabShortcut(shortcuts, onSelectTab) }
+                .focusable(),
+    )
 }
 
 @Composable
@@ -211,6 +214,7 @@ private fun AppShellBody(
     directive: PaneScaffoldDirective,
     shortcuts: CatalogShortcutState,
     onSelectTab: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val backStackSize = backStack.size
     val settledPage = pagerState.settledPage
@@ -238,7 +242,7 @@ private fun AppShellBody(
         LocalDetailShowsBackButton provides showsDetailPane.not(),
         LocalWideLayout provides useRail,
     ) {
-        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier, verticalAlignment = Alignment.CenterVertically) {
             if (useRail) {
                 FloatingTabRail(
                     items = TabItems,

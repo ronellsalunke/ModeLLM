@@ -50,13 +50,11 @@ private fun CatalogLogo(url: String, name: String, size: Dp) {
         contentAlignment = Alignment.Center,
     ) {
         if (!loaded) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    name.take(2).uppercase(),
-                    style = MonoLabelStyle,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
+            Text(
+                name.take(2).uppercase(),
+                style = MonoLabelStyle,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
         }
         AsyncImage(
             model = url,
