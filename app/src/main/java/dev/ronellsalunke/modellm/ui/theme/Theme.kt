@@ -15,6 +15,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -27,6 +28,7 @@ val LocalAppPalette = staticCompositionLocalOf { LightAppPalette }
 val LocalMaterialYouEnabled = staticCompositionLocalOf { false }
 
 private const val ThemeAnimationMillis = 300
+private val ThemeColorAnimationSpec = tween<Color>(ThemeAnimationMillis)
 
 internal val LightColorScheme =
     lightColorScheme(
@@ -118,27 +120,35 @@ fun ModeLLMTheme(
     val context = LocalContext.current
     val useDynamicColor = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val colorScheme =
-        when {
-            useDynamicColor ->
-                if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        remember(context, useDynamicColor, darkTheme) {
+            when {
+                useDynamicColor ->
+                    if (darkTheme) {
+                        dynamicDarkColorScheme(context)
+                    } else {
+                        dynamicLightColorScheme(context)
+                    }
 
-            darkTheme -> DarkColorScheme
-            else -> LightColorScheme
+                darkTheme -> DarkColorScheme
+                else -> LightColorScheme
+            }
         }
 
     val palette =
-        if (useDynamicColor) {
-            AppPalette(
-                brand = colorScheme.primary,
-                brandText = colorScheme.primary,
-                background = colorScheme.background,
-                surface = colorScheme.surfaceContainer,
-                border = colorScheme.outlineVariant,
-                textSecondary = colorScheme.onSurfaceVariant,
-                textTertiary = colorScheme.outline,
-            )
-        } else {
-            if (darkTheme) DarkAppPalette else LightAppPalette
+        remember(colorScheme, useDynamicColor, darkTheme) {
+            if (useDynamicColor) {
+                AppPalette(
+                    brand = colorScheme.primary,
+                    brandText = colorScheme.primary,
+                    background = colorScheme.background,
+                    surface = colorScheme.surfaceContainer,
+                    border = colorScheme.outlineVariant,
+                    textSecondary = colorScheme.onSurfaceVariant,
+                    textTertiary = colorScheme.outline,
+                )
+            } else {
+                if (darkTheme) DarkAppPalette else LightAppPalette
+            }
         }
 
     val animatedScheme = animatedColorScheme(colorScheme, animateThemeChanges)
@@ -197,7 +207,7 @@ private fun animatedColor(target: Color, animate: Boolean): Color =
     if (animate)
         animateColorAsState(
             target,
-            animationSpec = tween(ThemeAnimationMillis),
+            animationSpec = ThemeColorAnimationSpec,
             label = "themeColor",
         ).value
     else target

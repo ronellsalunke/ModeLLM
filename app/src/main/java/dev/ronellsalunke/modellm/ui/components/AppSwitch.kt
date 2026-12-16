@@ -3,31 +3,39 @@ package dev.ronellsalunke.modellm.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.ronellsalunke.modellm.ui.theme.Dimens
@@ -41,9 +49,12 @@ private val ThumbSize = 18.dp
 private val PressedThumbWidth = 21.dp
 private val ThumbElevation = 1.dp
 private val ThumbEdgeWidth = 0.5.dp
-private val TrackShape = RoundedCornerShape(5.dp)
+private val TrackCornerRadius = 5.dp
+private val TrackShape = RoundedCornerShape(TrackCornerRadius)
 private val ThumbShape = RoundedCornerShape(2.dp)
 private const val SwitchAnimationMillis = 150
+private val SwitchDpSpec = tween<Dp>(SwitchAnimationMillis)
+private val SwitchColorSpec = tween<Color>(SwitchAnimationMillis)
 private const val DisabledAlpha = 0.5f
 private const val DarkLuminanceThreshold = 0.179f
 private const val ThumbEdgeAlpha = 0.10f
@@ -60,9 +71,9 @@ private data class SwitchPalette(
 )
 
 private data class AnimatedSwitchColors(
-    val track: Color,
-    val border: Color,
-    val thumb: Color,
+    val track: State<Color>,
+    val border: State<Color>,
+    val thumb: State<Color>,
 )
 
 /**
@@ -86,16 +97,16 @@ fun AppSwitch(
     val thumbWidthTarget = if (pressed && enabled) PressedThumbWidth else ThumbSize
     val thumbXTarget =
         if (checked) SwitchWidth - ThumbInset - thumbWidthTarget else ThumbInset
-    val thumbWidth by
+    val thumbWidth =
         animateDpAsState(
             targetValue = thumbWidthTarget,
-            animationSpec = tween(SwitchAnimationMillis),
+            animationSpec = SwitchDpSpec,
             label = "AppSwitchThumbWidth",
         )
-    val thumbX by
+    val thumbX =
         animateDpAsState(
             targetValue = thumbXTarget,
-            animationSpec = tween(SwitchAnimationMillis),
+            animationSpec = SwitchDpSpec,
             label = "AppSwitchThumbX",
         )
 
@@ -107,19 +118,48 @@ fun AppSwitch(
             .then(toggleModifier)
             .wrapContentSize(Alignment.Center)
             .requiredSize(SwitchWidth, SwitchHeight)
-            .alpha(if (enabled) 1f else DisabledAlpha)
-            .background(colors.track, TrackShape)
-            .border(SwitchBorderWidth, colors.border, TrackShape),
+            .graphicsLayer { alpha = if (enabled) 1f else DisabledAlpha }
+            .switchTrackBackground(colors),
         contentAlignment = Alignment.CenterStart,
     ) {
         Box(
-            Modifier.offset { IntOffset(thumbX.roundToPx(), 0) }
-                .size(thumbWidth, ThumbSize)
+            Modifier.offset { IntOffset(thumbX.value.roundToPx(), 0) }
+                .layout { measurable, _ ->
+                    val widthPx = thumbWidth.value.roundToPx()
+                    val heightPx = ThumbSize.roundToPx()
+                    val placeable = measurable.measure(Constraints.fixed(widthPx, heightPx))
+                    layout(widthPx, heightPx) { placeable.place(0, 0) }
+                }
                 .then(thumbEdge)
-                .background(colors.thumb, ThumbShape),
+                .drawWithCache {
+                    val thumbOutline = ThumbShape.createOutline(size, layoutDirection, this)
+                    onDrawBehind { drawOutline(outline = thumbOutline, color = colors.thumb.value) }
+                },
         )
     }
 }
+
+private fun Modifier.switchTrackBackground(colors: AnimatedSwitchColors): Modifier =
+    drawWithCache {
+        val trackOutline = TrackShape.createOutline(size, layoutDirection, this)
+        val strokeWidthPx = SwitchBorderWidth.toPx()
+        val halfStroke = strokeWidthPx / 2f
+        val cornerRadiusPx = (TrackCornerRadius.toPx() - halfStroke).coerceAtLeast(0f)
+        val borderTopLeft = Offset(halfStroke, halfStroke)
+        val borderSize = Size(size.width - strokeWidthPx, size.height - strokeWidthPx)
+        val borderCornerRadius = CornerRadius(cornerRadiusPx, cornerRadiusPx)
+        val borderStroke = Stroke(width = strokeWidthPx)
+        onDrawBehind {
+            drawOutline(outline = trackOutline, color = colors.track.value)
+            drawRoundRect(
+                color = colors.border.value,
+                topLeft = borderTopLeft,
+                size = borderSize,
+                cornerRadius = borderCornerRadius,
+                style = borderStroke,
+            )
+        }
+    }
 
 private fun switchToggleModifier(
     checked: Boolean,
@@ -154,23 +194,22 @@ private fun switchThumbEdgeModifier(palette: SwitchPalette): Modifier {
 
 @Composable
 private fun animateSwitchColors(palette: SwitchPalette, checked: Boolean): AnimatedSwitchColors {
-    val spec = tween<Color>(SwitchAnimationMillis)
-    val track by
+    val track =
         animateColorAsState(
             targetValue = if (checked) palette.checkedTrack else palette.uncheckedTrack,
-            animationSpec = spec,
+            animationSpec = SwitchColorSpec,
             label = "AppSwitchTrack",
         )
-    val border by
+    val border =
         animateColorAsState(
             targetValue = if (checked) palette.checkedTrack else palette.uncheckedBorder,
-            animationSpec = spec,
+            animationSpec = SwitchColorSpec,
             label = "AppSwitchBorder",
         )
-    val thumb by
+    val thumb =
         animateColorAsState(
             targetValue = if (checked) palette.checkedThumb else palette.uncheckedThumb,
-            animationSpec = spec,
+            animationSpec = SwitchColorSpec,
             label = "AppSwitchThumb",
         )
     return AnimatedSwitchColors(track = track, border = border, thumb = thumb)

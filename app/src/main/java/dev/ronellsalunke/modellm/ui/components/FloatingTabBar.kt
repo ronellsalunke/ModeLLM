@@ -72,10 +72,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.Layout
@@ -86,6 +88,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.fastForEach
+import androidx.compose.ui.util.fastForEachIndexed
+import androidx.compose.ui.util.fastMap
 import androidx.compose.ui.util.lerp
 import dev.ronellsalunke.modellm.ui.theme.Dimens
 import dev.ronellsalunke.modellm.ui.theme.LocalAppPalette
@@ -263,14 +268,20 @@ private fun FloatingTabRow(
         content = content,
     ) { measurables, constraints ->
         val looseConstraints = constraints.copy(minWidth = 0, minHeight = 0)
-        val placeables = measurables.map { it.measure(looseConstraints) }
-        val totalWidth = placeables.sumOf { it.width }
-        val maxHeight = placeables.maxOfOrNull { it.height } ?: 0
+        var totalWidth = 0
+        var maxHeight = 0
+        val placeables =
+            measurables.fastMap { measurable ->
+                measurable.measure(looseConstraints).also { placeable ->
+                    totalWidth += placeable.width
+                    if (placeable.height > maxHeight) maxHeight = placeable.height
+                }
+            }
         val pillHeight = minOf(ToggleButtonDefaults.MinHeight.toPx(), maxHeight.toFloat())
         val pillTop = (maxHeight - pillHeight) / 2f
         val pillBottom = pillTop + pillHeight
         var x = 0
-        placeables.forEachIndexed { index, placeable ->
+        placeables.fastForEachIndexed { index, placeable ->
             val visualLeft =
                 if (layoutDirection == LayoutDirection.Rtl) totalWidth - x - placeable.width else x
             tabBounds[index] =
@@ -284,7 +295,7 @@ private fun FloatingTabRow(
         }
         layout(totalWidth, maxHeight) {
             var placeX = 0
-            placeables.forEach { placeable ->
+            placeables.fastForEach { placeable ->
                 placeable.placeRelative(placeX, (maxHeight - placeable.height) / 2)
                 placeX += placeable.width
             }
@@ -303,7 +314,7 @@ private fun FloatingTab(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val selectedTransition = updateTransition(targetState = selected, label = "FloatingTabSelected")
-    val contentColor by
+    val contentColor =
         selectedTransition.animateColor(
             transitionSpec = { MaterialTheme.motionScheme.fastEffectsSpec() },
             label = "FloatingTabContentColor",
@@ -345,11 +356,11 @@ private fun FloatingTab(
             FloatingTabIcon(
                 icon = item.icon,
                 selectedTransition = selectedTransition,
-                tint = contentColor,
+                tintProvider = { contentColor.value },
             )
             Text(
                 text = item.label,
-                color = contentColor,
+                color = { contentColor.value },
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -362,7 +373,7 @@ private fun FloatingTab(
 private fun FloatingTabIcon(
     icon: ImageVector,
     selectedTransition: Transition<Boolean>,
-    tint: Color,
+    tintProvider: () -> Color,
 ) {
     selectedTransition.AnimatedVisibility(
         visible = { it },
@@ -386,11 +397,11 @@ private fun FloatingTabIcon(
                 ),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(ToggleButtonDefaults.IconSize),
+            val painter = rememberVectorPainter(icon)
+            Box(
+                Modifier.size(ToggleButtonDefaults.IconSize).drawBehind {
+                    with(painter) { draw(size, colorFilter = ColorFilter.tint(tintProvider())) }
+                },
             )
             Spacer(Modifier.width(ToggleButtonDefaults.IconSpacing))
         }
