@@ -1,7 +1,8 @@
 package dev.ronellsalunke.modellm.ui.navigation
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.navigation3.scene.SceneInfo
@@ -65,7 +66,7 @@ internal fun <T : Any> rememberScenePopSwipeEdge(
 ): PopSwipeEdgeState {
     val state = remember(navEventState) { PopSwipeEdgeState() }
     val activeEdge by remember(navEventState) {
-        derivedStateOf {
+        computedStateOf {
             val transitionState = navEventState.transitionState
             if (transitionState is NavigationEventTransitionState.InProgress) {
                 transitionState.latestEvent.swipeEdge
@@ -74,7 +75,9 @@ internal fun <T : Any> rememberScenePopSwipeEdge(
             }
         }
     }
-    state.syncCurrentScene(sceneState.currentScene.key, activeEdge)
+    val currentSceneKey = sceneState.currentScene.key
+    val currentEdge = activeEdge
+    SideEffect { state.syncCurrentScene(currentSceneKey, currentEdge) }
     NavigationBackHandler(
         state = navEventState,
         isBackEnabled = sceneState.currentScene.previousEntries.isNotEmpty(),

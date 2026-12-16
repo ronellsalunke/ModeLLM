@@ -29,7 +29,7 @@ import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,7 +75,7 @@ fun ModelsListScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
-    LaunchedEffect(Unit) { viewModel.setQuery(query) }
+    SideEffect(viewModel) { viewModel.setQuery(query) }
     var filterSheet by rememberSaveable { mutableStateOf(false) }
     val dismissKeyboard = dismissCatalogFocus()
     val activeFilters = remember(state.filters, state.providers, state.labs) {

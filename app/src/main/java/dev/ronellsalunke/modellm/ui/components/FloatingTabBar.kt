@@ -60,6 +60,7 @@ import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -117,7 +118,7 @@ data class FloatingTabItem(val label: String, val icon: ImageVector)
 @Composable
 fun rememberFloatingTabBarScrollBehavior(
     visible: Boolean,
-    restoreKey: Any? = Unit,
+    restoreKey: Long = 0L,
 ): FloatingToolbarScrollBehavior {
     val scrollBehavior =
         FloatingToolbarDefaults.exitAlwaysScrollBehavior(
@@ -125,15 +126,16 @@ fun rememberFloatingTabBarScrollBehavior(
         )
     val latestVisible by rememberUpdatedState(visible)
     val restoreSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    LaunchedEffect(scrollBehavior, visible) {
-        if (visible) {
+    if (visible) {
+        SideEffect(scrollBehavior) {
             scrollBehavior.state.offset = 0f
         }
     }
     LaunchedEffect(scrollBehavior, restoreKey) {
-        if (latestVisible && scrollBehavior.state.offset < 0f) {
-            var expected = scrollBehavior.state.offset
-            AnimationState(initialValue = expected).animateTo(
+        val initialOffset = scrollBehavior.state.offset
+        if (latestVisible && initialOffset < 0f) {
+            var expected = initialOffset
+            AnimationState(initialValue = initialOffset).animateTo(
                 targetValue = 0f,
                 animationSpec = restoreSpec,
             ) {

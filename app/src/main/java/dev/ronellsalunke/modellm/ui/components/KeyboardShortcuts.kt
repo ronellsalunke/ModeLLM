@@ -2,7 +2,7 @@ package dev.ronellsalunke.modellm.ui.components
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -89,10 +89,12 @@ fun Modifier.catalogShortcuts(
             if (shortcuts?.actions === actions) shortcuts.actions = null
         }
     }
-    LaunchedEffect(active) {
+    if (active && shortcuts != null) {
         // Pull focus out of the page that just left the screen without focusing a node inside the
         // pager, which would scroll the pager and could reverse an in-flight swipe.
-        if (active) shortcuts?.screenFocus?.requestFocus()
+        SideEffect(shortcuts) {
+            shortcuts.screenFocus.requestFocus()
+        }
     }
     return onPreviewKeyEvent { event ->
         if (!active) return@onPreviewKeyEvent false

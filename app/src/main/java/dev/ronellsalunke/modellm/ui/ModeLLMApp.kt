@@ -28,8 +28,8 @@ import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -43,6 +43,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.packInts
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
@@ -123,8 +124,8 @@ fun ModeLLMApp(
 ) {
     val backStack = rememberNavBackStack(TabsRoute)
     val navigator = remember(backStack) { AppNavigator(backStack) }
-    LaunchedEffect(initialCanonicalId) {
-        if (initialCanonicalId != null) {
+    if (initialCanonicalId != null) {
+        SideEffect(initialCanonicalId) {
             navigator.navigate(CanonicalModelDetailRoute(initialCanonicalId))
             onCanonicalIdHandled()
         }
@@ -162,7 +163,7 @@ private fun AppShell(
     val route = backStack.lastOrNull()
     val webUri =
         if (route is TabsRoute) tabWebUri(pagerState.settledPage) else route?.assistWebUri()
-    LaunchedEffect(webUri) { onAssistWebUri(webUri) }
+    SideEffect(webUri) { onAssistWebUri(webUri) }
     val onSelectTab: (Int) -> Unit = { page ->
         val wasAtRoot = backStack.size == 1
         navigator.popToRoot()
@@ -181,7 +182,7 @@ private fun AppShell(
     }
     // Restore root focus after navigation so app-wide shortcuts keep firing even when the
     // pushed screen holds no focus target of its own.
-    LaunchedEffect(backStack.size) { shortcuts.screenFocus.requestFocus() }
+    SideEffect(backStack.size) { shortcuts.screenFocus.requestFocus() }
     BoxWithConstraints(
         Modifier.fillMaxSize().focusRequester(shortcuts.screenFocus)
             .onPreviewKeyEvent { event -> event.tabShortcut(shortcuts, onSelectTab) }
@@ -211,21 +212,24 @@ private fun AppShellBody(
     shortcuts: CatalogShortcutState,
     onSelectTab: (Int) -> Unit,
 ) {
+    val backStackSize = backStack.size
+    val settledPage = pagerState.settledPage
+    val targetPage = pagerState.targetPage
     // Compact detail screens stay full screen, so the bar would cover their content.
-    val showBottomBar = !useRail && backStack.size == 1
+    val showBottomBar = !useRail && backStackSize == 1
     // A detail opened from another detail keeps its back button so the parent stays reachable.
-    val showsDetailPane = directive.maxHorizontalPartitions >= 2 && backStack.size <= 2
-    val activeGridState = tabGridStates[pagerState.settledPage]
+    val showsDetailPane = directive.maxHorizontalPartitions >= 2 && backStackSize <= 2
+    val activeGridState = tabGridStates[settledPage]
     val canScrollActiveTab by
         remember(activeGridState) {
-            derivedStateOf {
+            computedStateOf {
                 activeGridState.canScrollForward || activeGridState.canScrollBackward
             }
         }
     val bottomBarScrollBehavior =
         rememberFloatingTabBarScrollBehavior(
             visible = showBottomBar,
-            restoreKey = pagerState.settledPage to canScrollActiveTab,
+            restoreKey = packInts(settledPage, if (canScrollActiveTab) 1 else 0),
         )
     CompositionLocalProvider(
         LocalCatalogShortcuts provides shortcuts,
@@ -238,7 +242,7 @@ private fun AppShellBody(
             if (useRail) {
                 FloatingTabRail(
                     items = TabItems,
-                    selectedIndex = pagerState.targetPage,
+                    selectedIndex = targetPage,
                     onSelect = onSelectTab,
                     modifier = Modifier.fillMaxHeight(),
                 )
@@ -257,7 +261,7 @@ private fun AppShellBody(
                 )
                 FloatingTabBar(
                     items = TabItems,
-                    selectedIndex = pagerState.targetPage,
+                    selectedIndex = targetPage,
                     onSelect = onSelectTab,
                     visible = showBottomBar,
                     pagePosition = {
@@ -322,7 +326,7 @@ private fun AppNavDisplay(
     )
     val sceneState = rememberSceneState(
         entries = decoratedEntries,
-        sceneStrategies = listOf(listDetailStrategy),
+        sceneStrategies = remember(listDetailStrategy) { listOf(listDetailStrategy) },
         onBack = { navigator.goBack() },
     )
     val navEventState = rememberSceneNavigationEventState(sceneState)

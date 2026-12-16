@@ -28,16 +28,19 @@ import dev.ronellsalunke.modellm.ui.util.relativeTime
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
+private const val RelativeTimeTickMillis = 60_000L
+
 @Composable
 fun rememberRelativeTime(timestamp: Long?): String {
+    if (timestamp == null) return "Never"
     val now by
         produceState(System.currentTimeMillis(), timestamp) {
             while (true) {
+                delay(RelativeTimeTickMillis.milliseconds)
                 value = System.currentTimeMillis()
-                delay(60_000.milliseconds)
             }
         }
-    return timestamp?.let { relativeTime(it, now) } ?: "Never"
+    return relativeTime(timestamp, now)
 }
 
 @Composable

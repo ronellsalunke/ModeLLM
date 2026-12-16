@@ -12,6 +12,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -22,7 +24,6 @@ import dev.ronellsalunke.modellm.ui.settings.SettingsViewModel
 import dev.ronellsalunke.modellm.ui.theme.ModeLLMTheme
 import dev.ronellsalunke.modellm.ui.widget.WidgetRefresher
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.androidx.viewmodel.ext.android.viewModel
@@ -35,7 +36,7 @@ class MainActivity : ComponentActivity(), KoinComponent {
     private val widgetRefresher: WidgetRefresher by inject()
     private var splashTimedOut = false
     private var assistWebUri: String? = null
-    private val canonicalId = MutableStateFlow<String?>(null)
+    private var canonicalId by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen().setKeepOnScreenCondition {
@@ -47,7 +48,7 @@ class MainActivity : ComponentActivity(), KoinComponent {
         lifecycleScope.launch {
             widgetRefresher.tryRefresh(TAG)
         }
-        canonicalId.value = if (savedInstanceState != null) {
+        canonicalId = if (savedInstanceState != null) {
             savedInstanceState.getString(PENDING_CANONICAL_ID)
         } else {
             intent?.getStringExtra(EXTRA_CANONICAL_ID)
@@ -65,7 +66,6 @@ class MainActivity : ComponentActivity(), KoinComponent {
         enableEdgeToEdge()
         setContent {
             val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
-            val initialCanonicalId by canonicalId.collectAsStateWithLifecycle()
             val settingsLoaded by settingsViewModel.isSettingsLoaded.collectAsStateWithLifecycle()
             val darkTheme =
                 when (settings.themeMode) {
@@ -80,9 +80,9 @@ class MainActivity : ComponentActivity(), KoinComponent {
             ) {
                 ModeLLMApp(
                     onAssistWebUri = { assistWebUri = it },
-                    initialCanonicalId = initialCanonicalId,
+                    initialCanonicalId = canonicalId,
                     onCanonicalIdHandled = {
-                        canonicalId.value = null
+                        canonicalId = null
                         intent.removeExtra(EXTRA_CANONICAL_ID)
                     },
                 )
@@ -98,12 +98,12 @@ class MainActivity : ComponentActivity(), KoinComponent {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        canonicalId.value = intent.getStringExtra(EXTRA_CANONICAL_ID)
+        canonicalId = intent.getStringExtra(EXTRA_CANONICAL_ID)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putString(PENDING_CANONICAL_ID, canonicalId.value)
+        outState.putString(PENDING_CANONICAL_ID, canonicalId)
     }
 
     override fun onProvideKeyboardShortcuts(
