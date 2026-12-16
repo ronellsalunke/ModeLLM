@@ -4,6 +4,7 @@ import dev.ronellsalunke.modellm.data.repository.CatalogRepository
 import dev.ronellsalunke.modellm.data.settings.SettingsRepository
 import dev.ronellsalunke.modellm.data.settings.appSettingsDataStore
 import dev.ronellsalunke.modellm.data.sync.CatalogSyncScheduler
+import dev.ronellsalunke.modellm.data.sync.NetworkMonitor
 import dev.ronellsalunke.modellm.ui.widget.LabLogoStore
 import dev.ronellsalunke.modellm.ui.widget.WidgetRefresher
 import org.koin.android.ext.koin.androidContext
@@ -18,10 +19,12 @@ val repositoryModule = module {
             providerDao = get(),
             modelDao = get(),
             catalogDao = get(),
+            isOnline = get<NetworkMonitor>()::isCurrentlyOnline,
         )
     }
 
     single { CatalogSyncScheduler(androidContext()) }
+    single { NetworkMonitor(androidContext()) }
     single { SettingsRepository(androidContext().appSettingsDataStore) }
     single { LabLogoStore(androidContext()) }
     single { WidgetRefresher(androidContext(), get(), get()) }

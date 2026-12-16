@@ -2,6 +2,7 @@ package dev.ronellsalunke.modellm.ui.models
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -22,21 +23,23 @@ import dev.ronellsalunke.modellm.data.model.Modality
 import dev.ronellsalunke.modellm.data.model.Model
 import dev.ronellsalunke.modellm.data.model.ModelCost
 import dev.ronellsalunke.modellm.data.model.ReasoningOption
-import dev.ronellsalunke.modellm.data.repository.SyncState
 import dev.ronellsalunke.modellm.ui.components.CapabilityBadge
 import dev.ronellsalunke.modellm.ui.components.CatalogDivider
+import dev.ronellsalunke.modellm.ui.components.CatalogScreenState
 import dev.ronellsalunke.modellm.ui.components.DetailTopAppBar
 import dev.ronellsalunke.modellm.ui.components.EmptyState
 import dev.ronellsalunke.modellm.ui.components.ErrorState
 import dev.ronellsalunke.modellm.ui.components.Fact
 import dev.ronellsalunke.modellm.ui.components.FactGrid
 import dev.ronellsalunke.modellm.ui.components.ModalityTile
+import dev.ronellsalunke.modellm.ui.components.NoDataState
+import dev.ronellsalunke.modellm.ui.components.NoNetworkState
 import dev.ronellsalunke.modellm.ui.components.SectionHeader
 import dev.ronellsalunke.modellm.ui.components.ShareIconButton
 import dev.ronellsalunke.modellm.ui.components.StatusChip
 import dev.ronellsalunke.modellm.ui.components.capabilities
-import dev.ronellsalunke.modellm.ui.components.safeDrawingBottomPadding
 import dev.ronellsalunke.modellm.ui.components.navigationAreaBottomPadding
+import dev.ronellsalunke.modellm.ui.components.safeDrawingBottomPadding
 import dev.ronellsalunke.modellm.ui.components.safeDrawingHorizontalPadding
 import dev.ronellsalunke.modellm.ui.theme.Dimens
 import dev.ronellsalunke.modellm.ui.theme.LocalAppPalette
@@ -59,7 +62,7 @@ fun ProviderModelDetailScreen(providerId: String, modelId: String, onBack: () ->
             parameters = { parametersOf(providerId, modelId) },
         )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val model = state.model
+    val model = (state.screenState as? CatalogScreenState.Loaded)?.data
     val shareUrl =
         model?.let { loaded ->
             loaded.canonicalModelId?.let { ModelsDevLinks.model(it) }
@@ -68,7 +71,7 @@ fun ProviderModelDetailScreen(providerId: String, modelId: String, onBack: () ->
     Column(
         Modifier.fillMaxSize()
             .background(LocalAppPalette.current.background)
-            .safeDrawingHorizontalPadding()
+            .safeDrawingHorizontalPadding(),
     ) {
         DetailTopAppBar(
             title = model?.name ?: "Model",
@@ -76,27 +79,20 @@ fun ProviderModelDetailScreen(providerId: String, modelId: String, onBack: () ->
             actions = { shareUrl?.let { ShareIconButton(it) } },
         )
         CatalogDivider()
-        if (model == null) {
-            ProviderModelEmptyState(state = state, onRefresh = viewModel::refresh)
-        } else {
-            ProviderModelDetailContent(
-                model = model,
-                modifier = Modifier.weight(1f),
-            )
+        val stateModifier = Modifier.weight(1f).fillMaxWidth()
+        when (val screenState = state.screenState) {
+            CatalogScreenState.Loading -> Box(stateModifier)
+            CatalogScreenState.Empty -> NoDataState(viewModel::refresh, modifier = stateModifier)
+            CatalogScreenState.NotFound -> EmptyState("Model not found", modifier = stateModifier)
+            CatalogScreenState.Error -> ErrorState(viewModel::refresh, modifier = stateModifier)
+            CatalogScreenState.NoNetwork ->
+                NoNetworkState(viewModel::refresh, modifier = stateModifier)
+            is CatalogScreenState.Loaded ->
+                ProviderModelDetailContent(
+                    model = screenState.data,
+                    modifier = Modifier.weight(1f),
+                )
         }
-    }
-}
-
-@Composable
-private fun ProviderModelEmptyState(
-    state: ProviderModelDetailUiState,
-    onRefresh: () -> Unit,
-) {
-    val syncFailure = state.syncState as? SyncState.Failed
-    when {
-        state.loading -> EmptyState("Loading model…")
-        syncFailure != null -> ErrorState(syncFailure.message, onRefresh)
-        else -> EmptyState("Model not found", "This model is not in the saved catalog.")
     }
 }
 
@@ -199,17 +195,18 @@ private fun ModelModalitiesSection(
 
 @Composable
 private fun ModelPricingSection(cost: ModelCost) {
-    val costs = remember(cost) {
-        listOf(
-            "Input" to cost.input,
-            "Output" to cost.output,
-            "Cache read" to cost.cacheRead,
-            "Cache write" to cost.cacheWrite,
-            "Reasoning" to cost.reasoning,
-            "Audio input" to cost.inputAudio,
-            "Audio output" to cost.outputAudio,
-        )
-    }
+    val costs =
+        remember(cost) {
+            listOf(
+                "Input" to cost.input,
+                "Output" to cost.output,
+                "Cache read" to cost.cacheRead,
+                "Cache write" to cost.cacheWrite,
+                "Reasoning" to cost.reasoning,
+                "Audio input" to cost.inputAudio,
+                "Audio output" to cost.outputAudio,
+            )
+        }
     SectionHeader("Pricing · per 1M tokens")
     costs.forEach { (label, priceValue) ->
         Row(
@@ -252,7 +249,7 @@ private fun ModelReasoningSection(reasoningOptions: List<ReasoningOption>) {
                 Fact("Values", option.values?.filterNotNull()?.joinToString(", ")),
                 Fact("Minimum", option.min?.let(::groupedNumber)),
                 Fact("Maximum", option.max?.let(::groupedNumber)),
-            )
+            ),
         )
     }
 }

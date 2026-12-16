@@ -1,10 +1,12 @@
 package dev.ronellsalunke.modellm.ui.providers
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -19,17 +21,19 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.ronellsalunke.modellm.data.model.Model
 import dev.ronellsalunke.modellm.data.model.Provider
-import dev.ronellsalunke.modellm.data.repository.SyncState
 import dev.ronellsalunke.modellm.ui.components.CatalogDivider
+import dev.ronellsalunke.modellm.ui.components.CatalogScreenState
 import dev.ronellsalunke.modellm.ui.components.DetailTopAppBar
 import dev.ronellsalunke.modellm.ui.components.EmptyState
 import dev.ronellsalunke.modellm.ui.components.ErrorState
 import dev.ronellsalunke.modellm.ui.components.MinGridCellWidth
-import dev.ronellsalunke.modellm.ui.components.ProviderModelCard
-import dev.ronellsalunke.modellm.ui.components.navigationAreaBottomPadding
+import dev.ronellsalunke.modellm.ui.components.NoDataState
+import dev.ronellsalunke.modellm.ui.components.NoNetworkState
 import dev.ronellsalunke.modellm.ui.components.ProviderFacts
+import dev.ronellsalunke.modellm.ui.components.ProviderModelCard
 import dev.ronellsalunke.modellm.ui.components.SectionHeader
 import dev.ronellsalunke.modellm.ui.components.ShareIconButton
+import dev.ronellsalunke.modellm.ui.components.navigationAreaBottomPadding
 import dev.ronellsalunke.modellm.ui.components.safeDrawingBottomPadding
 import dev.ronellsalunke.modellm.ui.components.safeDrawingHorizontalPadding
 import dev.ronellsalunke.modellm.ui.theme.Dimens
@@ -46,33 +50,34 @@ fun ProviderDetailScreen(providerId: String, onBack: () -> Unit, onModelClick: (
             parameters = { parametersOf(providerId) },
         )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val provider = state.provider
+    val loaded = (state.screenState as? CatalogScreenState.Loaded)?.data
     Column(
         Modifier.fillMaxSize()
             .background(LocalAppPalette.current.background)
-            .safeDrawingHorizontalPadding()
+            .safeDrawingHorizontalPadding(),
     ) {
         DetailTopAppBar(
-            title = provider?.name ?: providerId,
+            title = loaded?.provider?.name ?: providerId,
             onBack = onBack,
             actions = { ShareIconButton(ModelsDevLinks.provider(providerId)) },
         )
         CatalogDivider()
-        if (provider == null) {
-            when {
-                state.loading -> EmptyState("Loading provider…")
-                state.syncState is SyncState.Failed ->
-                    ErrorState((state.syncState as SyncState.Failed).message, viewModel::refresh)
-                else ->
-                    EmptyState("Provider not found", "This provider is not in the saved catalog.")
-            }
-        } else {
-            ProviderDetailContent(
-                provider = provider,
-                models = state.models,
-                onModelClick = onModelClick,
-                modifier = Modifier.weight(1f),
-            )
+        val stateModifier = Modifier.weight(1f).fillMaxWidth()
+        when (val screenState = state.screenState) {
+            CatalogScreenState.Loading -> Box(stateModifier)
+            CatalogScreenState.Empty -> NoDataState(viewModel::refresh, modifier = stateModifier)
+            CatalogScreenState.NotFound ->
+                EmptyState("Provider not found", modifier = stateModifier)
+            CatalogScreenState.Error -> ErrorState(viewModel::refresh, modifier = stateModifier)
+            CatalogScreenState.NoNetwork ->
+                NoNetworkState(viewModel::refresh, modifier = stateModifier)
+            is CatalogScreenState.Loaded ->
+                ProviderDetailContent(
+                    provider = screenState.data.provider,
+                    models = screenState.data.models,
+                    onModelClick = onModelClick,
+                    modifier = Modifier.weight(1f),
+                )
         }
     }
 }
@@ -94,9 +99,10 @@ private fun ProviderDetailContent(
     LazyVerticalGrid(
         columns = GridCells.Adaptive(MinGridCellWidth),
         modifier = modifier,
-        contentPadding = PaddingValues(
-            bottom = Dimens.xl + safeDrawingBottomPadding() + navigationAreaBottomPadding(),
-        ),
+        contentPadding =
+            PaddingValues(
+                bottom = Dimens.xl + safeDrawingBottomPadding() + navigationAreaBottomPadding(),
+            ),
     ) {
         item(key = "header", contentType = "header", span = { GridItemSpan(maxLineSpan) }) {
             Column {

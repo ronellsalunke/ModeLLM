@@ -3,6 +3,7 @@ package dev.ronellsalunke.modellm.ui.models
 import android.content.ClipData
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -35,19 +36,21 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.ronellsalunke.modellm.data.model.CanonicalModel
 import dev.ronellsalunke.modellm.data.model.Model
-import dev.ronellsalunke.modellm.data.repository.SyncState
 import dev.ronellsalunke.modellm.ui.components.CatalogDivider
+import dev.ronellsalunke.modellm.ui.components.CatalogScreenState
 import dev.ronellsalunke.modellm.ui.components.DetailTopAppBar
 import dev.ronellsalunke.modellm.ui.components.EmptyState
 import dev.ronellsalunke.modellm.ui.components.ErrorState
 import dev.ronellsalunke.modellm.ui.components.Fact
 import dev.ronellsalunke.modellm.ui.components.FactGrid
 import dev.ronellsalunke.modellm.ui.components.MinGridCellWidth
+import dev.ronellsalunke.modellm.ui.components.NoDataState
+import dev.ronellsalunke.modellm.ui.components.NoNetworkState
 import dev.ronellsalunke.modellm.ui.components.ProviderModelCard
-import dev.ronellsalunke.modellm.ui.components.navigationAreaBottomPadding
 import dev.ronellsalunke.modellm.ui.components.SectionHeader
 import dev.ronellsalunke.modellm.ui.components.ShareIconButton
 import dev.ronellsalunke.modellm.ui.components.capabilities
+import dev.ronellsalunke.modellm.ui.components.navigationAreaBottomPadding
 import dev.ronellsalunke.modellm.ui.components.safeDrawingBottomPadding
 import dev.ronellsalunke.modellm.ui.components.safeDrawingHorizontalPadding
 import dev.ronellsalunke.modellm.ui.theme.Dimens
@@ -76,41 +79,34 @@ fun CanonicalModelDetailScreen(
             parameters = { parametersOf(canonicalId) },
         )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val model = state.model
+    val loaded = (state.screenState as? CatalogScreenState.Loaded)?.data
     Column(
         Modifier.fillMaxSize()
             .background(LocalAppPalette.current.background)
-            .safeDrawingHorizontalPadding()
+            .safeDrawingHorizontalPadding(),
     ) {
         DetailTopAppBar(
-            title = model?.name ?: "Model",
+            title = loaded?.model?.name ?: "Model",
             onBack = onBack,
             actions = { ShareIconButton(ModelsDevLinks.model(canonicalId)) },
         )
         CatalogDivider()
-        if (model == null) {
-            CanonicalModelEmptyState(state = state, onRefresh = viewModel::refresh)
-        } else {
-            CanonicalModelDetailContent(
-                model = model,
-                providers = state.providers,
-                onProviderModelClick = onProviderModelClick,
-                modifier = Modifier.weight(1f),
-            )
+        val stateModifier = Modifier.weight(1f).fillMaxWidth()
+        when (val screenState = state.screenState) {
+            CatalogScreenState.Loading -> Box(stateModifier)
+            CatalogScreenState.Empty -> NoDataState(viewModel::refresh, modifier = stateModifier)
+            CatalogScreenState.NotFound -> EmptyState("Model not found", modifier = stateModifier)
+            CatalogScreenState.Error -> ErrorState(viewModel::refresh, modifier = stateModifier)
+            CatalogScreenState.NoNetwork ->
+                NoNetworkState(viewModel::refresh, modifier = stateModifier)
+            is CatalogScreenState.Loaded ->
+                CanonicalModelDetailContent(
+                    model = screenState.data.model,
+                    providers = screenState.data.providers,
+                    onProviderModelClick = onProviderModelClick,
+                    modifier = Modifier.weight(1f),
+                )
         }
-    }
-}
-
-@Composable
-private fun CanonicalModelEmptyState(
-    state: CanonicalModelDetailUiState,
-    onRefresh: () -> Unit,
-) {
-    val syncFailure = state.syncState as? SyncState.Failed
-    when {
-        state.loading -> EmptyState("Loading model…")
-        syncFailure != null -> ErrorState(syncFailure.message, onRefresh)
-        else -> EmptyState("Model not found", "This model is not in the saved catalog.")
     }
 }
 
@@ -132,9 +128,10 @@ private fun CanonicalModelDetailContent(
     LazyVerticalGrid(
         columns = GridCells.Adaptive(MinGridCellWidth),
         modifier = modifier,
-        contentPadding = PaddingValues(
-            bottom = Dimens.xl + safeDrawingBottomPadding() + navigationAreaBottomPadding(),
-        ),
+        contentPadding =
+            PaddingValues(
+                bottom = Dimens.xl + safeDrawingBottomPadding() + navigationAreaBottomPadding(),
+            ),
     ) {
         item(key = "header", contentType = "header", span = { GridItemSpan(maxLineSpan) }) {
             Column {
@@ -196,7 +193,7 @@ private fun CanonicalModelIdRow(modelId: String) {
             onClick = {
                 scope.launch {
                     clipboard.setClipEntry(
-                        ClipEntry(ClipData.newPlainText("Canonical model ID", modelId))
+                        ClipEntry(ClipData.newPlainText("Canonical model ID", modelId)),
                     )
                 }
             },

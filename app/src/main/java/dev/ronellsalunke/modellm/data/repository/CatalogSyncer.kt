@@ -16,6 +16,9 @@ import dev.ronellsalunke.modellm.data.remote.CatalogPayload
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+internal class EmptyCatalogPayloadException :
+    IllegalStateException("The catalog response contained no data")
+
 internal class CatalogSyncer(
     private val database: ModeLLMDatabase,
     private val catalogDao: CatalogDao,
@@ -61,12 +64,25 @@ internal class CatalogSyncer(
         return providerEntities to modelRows
     }
 
+    private fun isPayloadEmpty(
+        payload: CatalogPayload,
+        providerEntities: List<ProviderEntity>,
+        modelRows: List<Pair<ProviderEntity, ModelEntity>>,
+    ): Boolean =
+        providerEntities.isEmpty() &&
+            modelRows.isEmpty() &&
+            payload.canonicalModels.isEmpty() &&
+            payload.searchIndex.isEmpty()
+
     private fun validatePayload(
         payload: CatalogPayload,
         providerEntities: List<ProviderEntity>,
         modelRows: List<Pair<ProviderEntity, ModelEntity>>,
         canonical: CanonicalCatalogSnapshot,
     ) {
+        if (isPayloadEmpty(payload, providerEntities, modelRows)) {
+            throw EmptyCatalogPayloadException()
+        }
         val searchModels =
             payload.searchIndex.count { it.type == "model" && !it.id.isNullOrBlank() }
         val searchLabs =

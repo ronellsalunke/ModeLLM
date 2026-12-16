@@ -11,7 +11,10 @@ import dev.ronellsalunke.modellm.data.model.Model
 import dev.ronellsalunke.modellm.data.model.ModelFilters
 import dev.ronellsalunke.modellm.data.model.Provider
 import dev.ronellsalunke.modellm.data.remote.CatalogRemoteDataSource
+import io.ktor.client.plugins.ResponseException
 import java.io.IOException
+import java.net.NoRouteToHostException
+import java.net.UnknownHostException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -33,6 +36,7 @@ class CatalogRepository(
     private val catalogDao: CatalogDao,
     private val canonicalDao: CanonicalDao = database.canonicalDao(),
     private val labDao: LabDao = database.labDao(),
+    private val isOnline: () -> Boolean = { true },
 ) : CatalogQueries(
     canonicalDao = canonicalDao,
     labDao = labDao,
@@ -107,23 +111,69 @@ class CatalogRepository(
             } catch (e: CancellationException) {
                 _syncState.value = SyncState.Idle
                 throw e
+            } catch (e: ResponseException) {
+                val statusCode = e.response.status.value
+                handleSyncFailure(SyncError.Api(statusCode, apiErrorMessage(statusCode)), e)
+            } catch (e: EmptyCatalogPayloadException) {
+                handleSyncFailure(SyncError.EmptyResponse, e)
             } catch (e: IOException) {
-                handleSyncFailure(e)
+                val error =
+                    if (!isOnline() || isConnectivityFailure(e)) {
+                        SyncError.NoNetwork
+                    } else {
+                        SyncError.Api(message = "Couldn't reach the catalog service.")
+                    }
+                handleSyncFailure(error, e)
             } catch (e: SerializationException) {
-                handleSyncFailure(e)
+                handleSyncFailure(
+                    SyncError.Api(message = "The catalog data could not be read."),
+                    e,
+                )
             } catch (e: IllegalStateException) {
-                handleSyncFailure(e)
+                handleSyncFailure(
+                    SyncError.Api(message = "The catalog response was incomplete."),
+                    e,
+                )
             } catch (e: IllegalArgumentException) {
-                handleSyncFailure(e)
+                handleSyncFailure(
+                    SyncError.Api(message = "The catalog response was invalid."),
+                    e,
+                )
             } catch (e: android.database.SQLException) {
-                handleSyncFailure(e)
+                handleSyncFailure(
+                    SyncError.Api(message = "Couldn't save the catalog locally."),
+                    e,
+                )
             }
         }
     }
 
-    private fun handleSyncFailure(cause: Throwable): Nothing {
+    private fun isConnectivityFailure(error: Throwable): Boolean =
+        generateSequence(error) { it.cause }.any { cause ->
+            cause is UnknownHostException || cause is NoRouteToHostException
+        }
+
+    private fun handleSyncFailure(error: SyncError, cause: Throwable): Nothing {
         val message = cause.message ?: cause.javaClass.simpleName
-        _syncState.value = SyncState.Failed(message)
+        _syncState.value = SyncState.Failed(error)
         throw CatalogSyncException(message, cause)
+    }
+
+    private fun apiErrorMessage(statusCode: Int): String =
+        when (statusCode) {
+            HTTP_TOO_MANY_REQUESTS -> "Too many requests (HTTP $statusCode). Try again shortly."
+            in HTTP_CLIENT_ERROR_MIN..HTTP_CLIENT_ERROR_MAX ->
+                "The server returned an error (HTTP $statusCode)."
+            in HTTP_SERVER_ERROR_MIN..HTTP_SERVER_ERROR_MAX ->
+                "The catalog service is unavailable (HTTP $statusCode)."
+            else -> "Unexpected server response (HTTP $statusCode)."
+        }
+
+    private companion object {
+        const val HTTP_CLIENT_ERROR_MIN = 400
+        const val HTTP_CLIENT_ERROR_MAX = 499
+        const val HTTP_TOO_MANY_REQUESTS = 429
+        const val HTTP_SERVER_ERROR_MIN = 500
+        const val HTTP_SERVER_ERROR_MAX = 599
     }
 }

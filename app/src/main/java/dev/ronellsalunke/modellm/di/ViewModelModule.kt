@@ -14,14 +14,16 @@ import org.koin.dsl.module
 // The specified Android ViewModel DSL is deprecated in Koin 4.2.
 @Suppress("DEPRECATION")
 val viewModelModule = module {
-    viewModel { ModelsViewModel(get(), get()) }
-    viewModel { LabsViewModel(get(), get()) }
-    viewModel { (labId: String) -> LabDetailViewModel(labId, get(), get()) }
-    viewModel { (canonicalId: String) -> CanonicalModelDetailViewModel(canonicalId, get(), get()) }
-    viewModel { (providerId: String, modelId: String) ->
-        ProviderModelDetailViewModel(providerId, modelId, get(), get())
+    viewModel { ModelsViewModel(get(), get(), get()) }
+    viewModel { LabsViewModel(get(), get(), get()) }
+    viewModel { (labId: String) -> LabDetailViewModel(labId, get(), get(), get()) }
+    viewModel { (canonicalId: String) ->
+        CanonicalModelDetailViewModel(canonicalId, get(), get(), get())
     }
-    viewModel { ProvidersViewModel(get(), get()) }
-    viewModel { (providerId: String) -> ProviderDetailViewModel(providerId, get(), get()) }
+    viewModel { (providerId: String, modelId: String) ->
+        ProviderModelDetailViewModel(providerId, modelId, get(), get(), get())
+    }
+    viewModel { ProvidersViewModel(get(), get(), get()) }
+    viewModel { (providerId: String) -> ProviderDetailViewModel(providerId, get(), get(), get()) }
     viewModel { SettingsViewModel(get(), get(), get(), get()) }
 }

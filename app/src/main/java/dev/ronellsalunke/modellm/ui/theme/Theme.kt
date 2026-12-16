@@ -145,6 +145,8 @@ fun ModeLLMTheme(
                     border = colorScheme.outlineVariant,
                     textSecondary = colorScheme.onSurfaceVariant,
                     textTertiary = colorScheme.outline,
+                    shimmerBase = colorScheme.surfaceContainerHigh,
+                    shimmerHighlight = colorScheme.surfaceContainerHighest,
                 )
             } else {
                 if (darkTheme) DarkAppPalette else LightAppPalette
@@ -222,6 +224,8 @@ private fun animatedPalette(target: AppPalette, animate: Boolean): AppPalette =
         border = animatedColor(target.border, animate),
         textSecondary = animatedColor(target.textSecondary, animate),
         textTertiary = animatedColor(target.textTertiary, animate),
+        shimmerBase = animatedColor(target.shimmerBase, animate),
+        shimmerHighlight = animatedColor(target.shimmerHighlight, animate),
     )
 
 @Composable

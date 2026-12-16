@@ -1,6 +1,7 @@
 package dev.ronellsalunke.modellm.ui.licenses
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -64,8 +65,9 @@ fun LicensesScreen(onBack: () -> Unit) {
         SmallBackTopAppBar("Licenses", onBack)
         CatalogDivider()
         when {
-            loadedLibs == null -> EmptyState("Loading licenses…")
-            loadedLibs.libraries.isEmpty() -> EmptyState("No libraries listed")
+            loadedLibs == null -> Box(Modifier.weight(1f).fillMaxWidth())
+            loadedLibs.libraries.isEmpty() ->
+                EmptyState("No libraries listed", modifier = Modifier.weight(1f).fillMaxWidth())
             else ->
                 LicensesList(
                     libs = loadedLibs,

@@ -17,6 +17,8 @@ internal val LightText = Color(0xFF333333)
 internal val LightTextSecondary = Color(0xFF666666)
 internal val LightTextTertiary = Color(0xFF6E6E6E)
 internal val LightBrandText = Color(0xFFB45309)
+internal val LightShimmerBase = Color(0xFFEBEBEB)
+internal val LightShimmerHighlight = Color(0xFFF8F8F8)
 
 // Dark theme tokens (models.dev prefers-color-scheme: dark)
 internal val DarkBackground = Color(0xFF1E1E1E)
@@ -26,6 +28,8 @@ internal val DarkText = Color(0xFFFFFFFF)
 internal val DarkTextSecondary = Color(0xFFAAAAAA)
 internal val DarkTextTertiary = Color(0xFF9A9A9A)
 internal val DarkBrandText = BrandOrange
+internal val DarkShimmerBase = Color(0xFF282828)
+internal val DarkShimmerHighlight = Color(0xFF3A3A3A)
 
 @Immutable
 data class AppPalette(
@@ -36,6 +40,8 @@ data class AppPalette(
     val border: Color,
     val textSecondary: Color,
     val textTertiary: Color,
+    val shimmerBase: Color,
+    val shimmerHighlight: Color,
 )
 
 internal val LightAppPalette =
@@ -47,6 +53,8 @@ internal val LightAppPalette =
         border = LightBorder,
         textSecondary = LightTextSecondary,
         textTertiary = LightTextTertiary,
+        shimmerBase = LightShimmerBase,
+        shimmerHighlight = LightShimmerHighlight,
     )
 
 internal val DarkAppPalette =
@@ -58,4 +66,6 @@ internal val DarkAppPalette =
         border = DarkBorder,
         textSecondary = DarkTextSecondary,
         textTertiary = DarkTextTertiary,
+        shimmerBase = DarkShimmerBase,
+        shimmerHighlight = DarkShimmerHighlight,
     )

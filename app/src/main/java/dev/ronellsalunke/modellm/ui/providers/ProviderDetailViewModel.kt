@@ -5,31 +5,58 @@ import androidx.lifecycle.viewModelScope
 import dev.ronellsalunke.modellm.data.model.Model
 import dev.ronellsalunke.modellm.data.model.Provider
 import dev.ronellsalunke.modellm.data.repository.CatalogRepository
-import dev.ronellsalunke.modellm.data.repository.SyncState
 import dev.ronellsalunke.modellm.data.sync.CatalogSyncScheduler
+import dev.ronellsalunke.modellm.data.sync.NetworkMonitor
+import dev.ronellsalunke.modellm.ui.components.CatalogScreenState
+import dev.ronellsalunke.modellm.ui.components.resolveCatalogDetailState
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 
-data class ProviderDetailUiState(
-    val provider: Provider? = null,
-    val models: List<Model> = emptyList(),
-    val loading: Boolean = true,
-    val syncState: SyncState = SyncState.Idle,
+data class ProviderDetail(
+    val provider: Provider,
+    val models: List<Model>,
 )
 
+data class ProviderDetailUiState(
+    val screenState: CatalogScreenState<ProviderDetail> = CatalogScreenState.Loading,
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
 class ProviderDetailViewModel(
     providerId: String,
     repository: CatalogRepository,
     private val scheduler: CatalogSyncScheduler,
+    networkMonitor: NetworkMonitor,
 ) : ViewModel() {
-    val uiState =
-        combine(
+    private val syncedDetail =
+        repository.observeLastSyncedAt().flatMapLatest { lastSyncedAt ->
+            combine(
                 repository.observeProvider(providerId),
                 repository.observeModelsByProvider(providerId),
+            ) { provider, models ->
+                lastSyncedAt to provider?.let { ProviderDetail(it, models) }
+            }
+        }
+
+    val uiState =
+        combine(
+                syncedDetail,
                 repository.syncState,
-            ) { provider, models, sync ->
-                ProviderDetailUiState(provider, models, false, sync)
+                networkMonitor.isOnline,
+            ) { (lastSyncedAt, detail), sync, isOnline ->
+                ProviderDetailUiState(
+                    screenState =
+                        resolveCatalogDetailState(
+                            item = detail,
+                            isLoadedFromDb = true,
+                            hasCachedCatalog = lastSyncedAt != null,
+                            syncState = sync,
+                            isOnline = isOnline,
+                        ),
+                )
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProviderDetailUiState())
 
