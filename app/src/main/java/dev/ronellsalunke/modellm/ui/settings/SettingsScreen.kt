@@ -67,6 +67,7 @@ import org.koin.androidx.compose.koinViewModel
 private const val ModelsDevUrl = "https://models.dev"
 private const val AppGithubUrl = "https://github.com/ronellsalunke/ModeLLM"
 private val SettingsListItemMinHeight = 56.dp
+private val ThemeModeLabels = ThemeMode.entries.map(ThemeMode::name)
 
 @Composable
 fun SettingsScreen(
@@ -130,8 +131,8 @@ private fun AppearanceSettingsSection(
     ) {
         Text("Theme", style = MaterialTheme.typography.bodyMedium)
         SingleChoiceButtonGroup(
-            labels = ThemeMode.entries.map { it.name },
-            selectedIndex = ThemeMode.entries.indexOf(state.settings.themeMode),
+            labels = ThemeModeLabels,
+            selectedIndex = state.settings.themeMode.ordinal,
             onSelect = { onThemeSelect(ThemeMode.entries[it]) },
             modifier = Modifier.fillMaxWidth(),
         )

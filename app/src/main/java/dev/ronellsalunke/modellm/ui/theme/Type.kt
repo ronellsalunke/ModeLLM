@@ -168,3 +168,5 @@ val MonoLabelStyle =
         lineHeight = 18.sp,
         letterSpacing = 0.sp,
     )
+
+val BadgeLabelStyle = Typography.labelSmall.copy(fontSize = 10.sp)

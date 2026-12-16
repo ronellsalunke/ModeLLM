@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -216,6 +217,7 @@ private fun ActiveFiltersRow(
     onRemoveFilter: (ModelFilters) -> Unit,
 ) {
     if (activeFilters.isEmpty()) return
+    val chipShape = MaterialTheme.shapes.small
     LazyRow(
         contentPadding = PaddingValues(horizontal = Dimens.sm),
         horizontalArrangement = Arrangement.spacedBy(Dimens.sm),
@@ -224,7 +226,7 @@ private fun ActiveFiltersRow(
             InputChip(
                 selected = true,
                 onClick = { onRemoveFilter(filter.remove) },
-                shape = MaterialTheme.shapes.small,
+                shape = chipShape,
                 label = { Text(filter.label) },
                 trailingIcon = {
                     Icon(
@@ -248,6 +250,10 @@ private fun ModelsListContent(
     gridState: LazyGridState,
     modifier: Modifier = Modifier,
 ) {
+    val palette = LocalAppPalette.current
+    val titleStyle = MaterialTheme.typography.titleSmall
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val logoColorFilter = remember(onSurface) { ColorFilter.tint(onSurface) }
     AppPullToRefreshBox(
         isRefreshing = state.syncState is SyncState.Running,
         onRefresh = onRefresh,
@@ -281,7 +287,15 @@ private fun ModelsListContent(
                 key = { it.id },
                 contentType = { "model" },
             ) { model ->
-                CanonicalModelRow(model) { onModelClick(model) }
+                CanonicalModelRow(
+                    model = model,
+                    palette = palette,
+                    titleStyle = titleStyle,
+                    logoTint = onSurface,
+                    logoColorFilter = logoColorFilter,
+                ) {
+                    onModelClick(model)
+                }
             }
         }
     }

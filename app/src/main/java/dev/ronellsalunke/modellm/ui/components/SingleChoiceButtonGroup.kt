@@ -28,12 +28,9 @@ fun SingleChoiceButtonGroup(
     modifier: Modifier = Modifier,
 ) {
     val interactions = remember(labels) { labels.map { MutableInteractionSource() } }
+    val smallShape = MaterialTheme.shapes.small
     val buttonShapes =
-        ToggleButtonShapes(
-            shape = MaterialTheme.shapes.small,
-            pressedShape = MaterialTheme.shapes.small,
-            checkedShape = MaterialTheme.shapes.small,
-        )
+        remember(smallShape) { ToggleButtonShapes(smallShape, smallShape, smallShape) }
     ButtonGroup(
         overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
         modifier = modifier.selectableGroup(),

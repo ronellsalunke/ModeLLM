@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.ClipEntry
@@ -121,6 +122,13 @@ private fun CanonicalModelDetailContent(
     modifier: Modifier = Modifier,
 ) {
     val facts = remember(model) { canonicalModelFacts(model) }
+    val palette = LocalAppPalette.current
+    val titleStyle = MaterialTheme.typography.titleSmall
+    val colorScheme = MaterialTheme.colorScheme
+    val onSurface = colorScheme.onSurface
+    val errorColor = colorScheme.onErrorContainer
+    val errorContainerColor = colorScheme.errorContainer
+    val logoColorFilter = remember(onSurface) { ColorFilter.tint(onSurface) }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(MinGridCellWidth),
         modifier = modifier,
@@ -141,7 +149,16 @@ private fun CanonicalModelDetailContent(
             key = { "${it.providerId}/${it.id}" },
             contentType = { "provider_model" },
         ) { provider ->
-            ProviderModelCard(provider, title = provider.providerName) {
+            ProviderModelCard(
+                model = provider,
+                title = provider.providerName,
+                palette = palette,
+                titleStyle = titleStyle,
+                onSurfaceColor = onSurface,
+                errorColor = errorColor,
+                errorContainerColor = errorContainerColor,
+                logoColorFilter = logoColorFilter,
+            ) {
                 onProviderModelClick(provider.providerId, provider.id)
             }
         }

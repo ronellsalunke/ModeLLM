@@ -37,9 +37,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import dev.ronellsalunke.modellm.data.model.Capability
 import dev.ronellsalunke.modellm.data.model.Lab
@@ -78,6 +81,12 @@ private class FilterSheetSearchState(
     val providerQuery: MutableState<String>,
     val labQuery: MutableState<String>,
     val showLabs: MutableState<Boolean>,
+)
+
+private class FilterRowStyle(
+    val textStyle: TextStyle,
+    val logoTint: Color,
+    val logoColorFilter: ColorFilter,
 )
 
 @Composable
@@ -175,12 +184,19 @@ private fun FilterSheetContent(
     val labQuery = searchState.labQuery.value
     val showLabs = searchState.showLabs.value
     val visibleLabs = remember(labs, labQuery) {
-        labs.filter { it.name.contains(labQuery, true) || it.id.contains(labQuery, true) }
+        if (labQuery.isEmpty()) labs
+        else labs.filter { it.name.contains(labQuery, true) || it.id.contains(labQuery, true) }
     }
     val visibleProviders = remember(providers, providerQuery) {
-        providers.filter {
+        if (providerQuery.isEmpty()) providers
+        else providers.filter {
             it.name.contains(providerQuery, true) || it.id.contains(providerQuery, true)
         }
+    }
+    val rowTextStyle = MaterialTheme.typography.bodyMedium
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val rowStyle = remember(rowTextStyle, onSurface) {
+        FilterRowStyle(rowTextStyle, onSurface, ColorFilter.tint(onSurface))
     }
     Column(modifier) {
         Text(
@@ -203,15 +219,14 @@ private fun FilterSheetContent(
                     query = if (showLabs) labQuery else providerQuery,
                     onToggleLabs = { searchState.showLabs.value = it },
                     onQueryChange = {
-                        if (showLabs) {
-                            searchState.labQuery.value = it
-                        } else {
-                            searchState.providerQuery.value = it
-                        }
+                        if (showLabs) searchState.labQuery.value = it
+                        else searchState.providerQuery.value = it
                     },
                 )
             }
-            filterEntityItems(showLabs, visibleLabs, visibleProviders, filters, onUpdateFilters)
+            filterEntityItems(
+                showLabs, visibleLabs, visibleProviders, filters, rowStyle, onUpdateFilters,
+            )
         }
         CatalogDivider()
         FilterActionButtons(
@@ -230,11 +245,12 @@ private fun LazyListScope.filterEntityItems(
     visibleLabs: List<Lab>,
     visibleProviders: List<Provider>,
     filters: ModelFilters,
+    rowStyle: FilterRowStyle,
     onUpdateFilters: ((ModelFilters) -> ModelFilters) -> Unit,
 ) {
     if (showLabs) {
         items(visibleLabs, key = { "lab:${it.id}" }, contentType = { "lab_filter" }) { lab ->
-            LabFilterRow(lab, lab.id in filters.labIds) {
+            LabFilterRow(lab, lab.id in filters.labIds, rowStyle) {
                 onUpdateFilters { it.copy(labIds = it.labIds.toggle(lab.id)) }
             }
         }
@@ -244,7 +260,7 @@ private fun LazyListScope.filterEntityItems(
             key = { "provider:${it.id}" },
             contentType = { "provider_filter" },
         ) { provider ->
-            ProviderFilterRow(provider, provider.id in filters.providerIds) {
+            ProviderFilterRow(provider, provider.id in filters.providerIds, rowStyle) {
                 onUpdateFilters {
                     it.copy(providerIds = it.providerIds.toggle(provider.id))
                 }
@@ -349,8 +365,12 @@ private fun FilterTargetSection(
     onToggleLabs: (Boolean) -> Unit,
     onQueryChange: (String) -> Unit,
 ) {
+    val labels =
+        remember(labsCount, providersCount) {
+            listOf("Labs ($labsCount)", "Providers ($providersCount)")
+        }
     SingleChoiceButtonGroup(
-        labels = listOf("Labs ($labsCount)", "Providers ($providersCount)"),
+        labels = labels,
         selectedIndex = if (showLabs) 0 else 1,
         onSelect = { onToggleLabs(it == 0) },
         modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.lg, vertical = Dimens.sm),
@@ -367,6 +387,7 @@ private fun FilterTargetSection(
 private fun LabFilterRow(
     lab: Lab,
     selected: Boolean,
+    rowStyle: FilterRowStyle,
     onToggle: () -> Unit,
 ) {
     Row(
@@ -378,8 +399,14 @@ private fun LabFilterRow(
         horizontalArrangement = Arrangement.spacedBy(Dimens.sm),
     ) {
         Checkbox(checked = selected, onCheckedChange = null)
-        LabLogo(lab.id, lab.name, LogoSize)
-        Text(lab.name, style = MaterialTheme.typography.bodyMedium)
+        LabLogo(
+            labId = lab.id,
+            name = lab.name,
+            size = LogoSize,
+            tint = rowStyle.logoTint,
+            colorFilter = rowStyle.logoColorFilter,
+        )
+        Text(lab.name, style = rowStyle.textStyle)
     }
 }
 
@@ -387,6 +414,7 @@ private fun LabFilterRow(
 private fun ProviderFilterRow(
     provider: Provider,
     selected: Boolean,
+    rowStyle: FilterRowStyle,
     onToggle: () -> Unit,
 ) {
     Row(
@@ -398,8 +426,14 @@ private fun ProviderFilterRow(
         horizontalArrangement = Arrangement.spacedBy(Dimens.sm),
     ) {
         Checkbox(checked = selected, onCheckedChange = null)
-        ProviderLogo(provider.id, provider.name, LogoSize)
-        Text(provider.name, style = MaterialTheme.typography.bodyMedium)
+        ProviderLogo(
+            providerId = provider.id,
+            name = provider.name,
+            size = LogoSize,
+            tint = rowStyle.logoTint,
+            colorFilter = rowStyle.logoColorFilter,
+        )
+        Text(provider.name, style = rowStyle.textStyle)
     }
 }
 

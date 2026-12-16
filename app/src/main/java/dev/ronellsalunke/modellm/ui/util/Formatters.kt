@@ -14,7 +14,13 @@ private const val SecondsPerMinute = 60
 private const val SecondsPerHour = 3_600
 private const val SecondsPerDay = 86_400
 
-fun groupedNumber(value: Number): String = NumberFormat.getIntegerInstance(Locale.US).format(value)
+private val UsIntegerFormat =
+    object : ThreadLocal<NumberFormat>() {
+        override fun initialValue(): NumberFormat = NumberFormat.getIntegerInstance(Locale.US)
+    }
+
+fun groupedNumber(value: Number): String =
+    (UsIntegerFormat.get() ?: NumberFormat.getIntegerInstance(Locale.US)).format(value)
 
 fun pluralized(count: Int, singular: String, plural: String = "${singular}s"): String =
     "${groupedNumber(count)} ${if (count == 1) singular else plural}"

@@ -10,11 +10,15 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.ronellsalunke.modellm.data.model.Model
+import dev.ronellsalunke.modellm.data.model.Provider
 import dev.ronellsalunke.modellm.data.repository.SyncState
 import dev.ronellsalunke.modellm.ui.components.CatalogDivider
 import dev.ronellsalunke.modellm.ui.components.DetailTopAppBar
@@ -62,33 +66,57 @@ fun ProviderDetailScreen(providerId: String, onBack: () -> Unit, onModelClick: (
                 else ->
                     EmptyState("Provider not found", "This provider is not in the saved catalog.")
             }
-        } else
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(MinGridCellWidth),
+        } else {
+            ProviderDetailContent(
+                provider = provider,
+                models = state.models,
+                onModelClick = onModelClick,
                 modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(
-                    bottom = Dimens.xl + safeDrawingBottomPadding() + navigationAreaBottomPadding(),
-                ),
-            ) {
-                item(
-                    key = "header",
-                    contentType = "header",
-                    span = { GridItemSpan(maxLineSpan) },
-                ) {
-                    Column {
-                        Spacer(Modifier.height(Dimens.lg))
-                        ProviderFacts(provider, showIdentity = false)
-                        SectionHeader("Models (${provider.modelCount})")
-                        if (state.models.isEmpty()) EmptyState("No models listed")
-                    }
-                }
-                items(
-                    state.models,
-                    key = { "${it.providerId}/${it.id}" },
-                    contentType = { "model" },
-                ) { model ->
-                    ProviderModelCard(model) { onModelClick(model) }
-                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProviderDetailContent(
+    provider: Provider,
+    models: List<Model>,
+    onModelClick: (Model) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalAppPalette.current
+    val titleStyle = MaterialTheme.typography.titleSmall
+    val colorScheme = MaterialTheme.colorScheme
+    val onSurface = colorScheme.onSurface
+    val errorColor = colorScheme.onErrorContainer
+    val errorContainerColor = colorScheme.errorContainer
+    val logoColorFilter = remember(onSurface) { ColorFilter.tint(onSurface) }
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(MinGridCellWidth),
+        modifier = modifier,
+        contentPadding = PaddingValues(
+            bottom = Dimens.xl + safeDrawingBottomPadding() + navigationAreaBottomPadding(),
+        ),
+    ) {
+        item(key = "header", contentType = "header", span = { GridItemSpan(maxLineSpan) }) {
+            Column {
+                Spacer(Modifier.height(Dimens.lg))
+                ProviderFacts(provider, showIdentity = false)
+                SectionHeader("Models (${provider.modelCount})")
+                if (models.isEmpty()) EmptyState("No models listed")
             }
+        }
+        items(models, key = { "${it.providerId}/${it.id}" }, contentType = { "model" }) { model ->
+            ProviderModelCard(
+                model = model,
+                palette = palette,
+                titleStyle = titleStyle,
+                onSurfaceColor = onSurface,
+                errorColor = errorColor,
+                errorContainerColor = errorContainerColor,
+                logoColorFilter = logoColorFilter,
+                onClick = { onModelClick(model) },
+            )
+        }
     }
 }

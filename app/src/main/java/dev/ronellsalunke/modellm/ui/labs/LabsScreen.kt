@@ -27,6 +27,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.ronellsalunke.modellm.data.model.Lab
@@ -53,6 +56,7 @@ import dev.ronellsalunke.modellm.ui.components.navigationBarBottomPadding
 import dev.ronellsalunke.modellm.ui.components.safeDrawingBottomPadding
 import dev.ronellsalunke.modellm.ui.components.safeDrawingHorizontalPadding
 import dev.ronellsalunke.modellm.ui.components.tabScreenPadding
+import dev.ronellsalunke.modellm.ui.theme.AppPalette
 import dev.ronellsalunke.modellm.ui.theme.Dimens
 import dev.ronellsalunke.modellm.ui.theme.LocalAppPalette
 import dev.ronellsalunke.modellm.ui.theme.MonoLabelStyle
@@ -73,9 +77,9 @@ fun LabsScreen(
     var query by rememberSaveable { mutableStateOf("") }
     val filteredLabs =
         remember(state.labs, query) {
-            state.labs.orEmpty().filter {
-                query.isBlank() || it.name.contains(query, true) || it.id.contains(query, true)
-            }
+            val allLabs = state.labs.orEmpty()
+            if (query.isBlank()) allLabs
+            else allLabs.filter { it.name.contains(query, true) || it.id.contains(query, true) }
         }
     val searchFocusRequester = remember { FocusRequester() }
     Column(
@@ -92,38 +96,72 @@ fun LabsScreen(
             focusRequester = searchFocusRequester,
         )
         SyncBanner(state.lastSyncedAt, state.syncState, viewModel::refresh)
-        AppPullToRefreshBox(
-            state.syncState is SyncState.Running,
-            viewModel::refresh,
-            Modifier.weight(1f),
+        LabsListContent(
+            state = state,
+            filteredLabs = filteredLabs,
+            query = query,
+            onClearQuery = { query = "" },
+            onRefresh = viewModel::refresh,
+            onLabClick = onLabClick,
+            gridState = gridState,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun LabsListContent(
+    state: LabsUiState,
+    filteredLabs: List<Lab>,
+    query: String,
+    onClearQuery: () -> Unit,
+    onRefresh: () -> Unit,
+    onLabClick: (String) -> Unit,
+    gridState: LazyGridState,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalAppPalette.current
+    val titleStyle = MaterialTheme.typography.titleSmall
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val logoColorFilter = remember(onSurface) { ColorFilter.tint(onSurface) }
+    AppPullToRefreshBox(
+        state.syncState is SyncState.Running,
+        onRefresh,
+        modifier,
+    ) {
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(MinGridCellWidth),
+            modifier = Modifier.fillMaxSize(),
+            state = gridState,
+            contentPadding =
+                PaddingValues(
+                    bottom = navigationAreaBottomPadding() + navigationBarBottomPadding(),
+                ),
         ) {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(MinGridCellWidth),
-                modifier = Modifier.fillMaxSize(),
-                state = gridState,
-                contentPadding =
-                    PaddingValues(
-                        bottom = navigationAreaBottomPadding() + navigationBarBottomPadding(),
-                    ),
-            ) {
-                if (filteredLabs.isEmpty()) {
-                    item(
-                        key = "empty_state", contentType = "empty_state",
-                        span = { GridItemSpan(maxLineSpan) },
-                    ) {
-                        LabsEmptyState(
-                            syncState = state.syncState,
-                            labs = state.labs,
-                            lastSyncedAt = state.lastSyncedAt,
-                            query = query,
-                            onClearQuery = { query = "" },
-                            onRetry = viewModel::refresh,
-                        )
-                    }
+            if (filteredLabs.isEmpty()) {
+                item(
+                    key = "empty_state", contentType = "empty_state",
+                    span = { GridItemSpan(maxLineSpan) },
+                ) {
+                    LabsEmptyState(
+                        syncState = state.syncState,
+                        labs = state.labs,
+                        lastSyncedAt = state.lastSyncedAt,
+                        query = query,
+                        onClearQuery = onClearQuery,
+                        onRetry = onRefresh,
+                    )
                 }
-                items(filteredLabs, key = { it.id }, contentType = { "lab" }) { lab ->
-                    LabRow(lab = lab, onLabClick = onLabClick)
-                }
+            }
+            items(filteredLabs, key = { it.id }, contentType = { "lab" }) { lab ->
+                LabRow(
+                    lab = lab,
+                    onLabClick = onLabClick,
+                    palette = palette,
+                    titleStyle = titleStyle,
+                    logoTint = onSurface,
+                    logoColorFilter = logoColorFilter,
+                )
             }
         }
     }
@@ -160,7 +198,14 @@ private fun LabsEmptyState(
 }
 
 @Composable
-private fun LabRow(lab: Lab, onLabClick: (String) -> Unit) {
+private fun LabRow(
+    lab: Lab,
+    onLabClick: (String) -> Unit,
+    palette: AppPalette = LocalAppPalette.current,
+    titleStyle: TextStyle = MaterialTheme.typography.titleSmall,
+    logoTint: Color = MaterialTheme.colorScheme.onSurface,
+    logoColorFilter: ColorFilter = remember(logoTint) { ColorFilter.tint(logoTint) },
+) {
     val providerCountText = pluralized(lab.providerCount, "provider")
     val updatedText = lab.lastUpdated ?: "–"
     Column(Modifier.fillMaxWidth()) {
@@ -172,28 +217,33 @@ private fun LabRow(lab: Lab, onLabClick: (String) -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Dimens.md),
         ) {
-            LabLogo(lab.id, lab.name)
+            LabLogo(
+                labId = lab.id,
+                name = lab.name,
+                tint = logoTint,
+                colorFilter = logoColorFilter,
+            )
             Column(
                 Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(Dimens.xs),
             ) {
                 Text(
                     lab.name,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = titleStyle,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     "$providerCountText · $updatedText",
                     style = MonoLabelStyle,
-                    color = LocalAppPalette.current.textTertiary,
+                    color = palette.textTertiary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             Text(groupedNumber(lab.modelCount), style = MonoLabelStyle)
         }
-        CatalogDivider()
+        CatalogDivider(color = palette.border)
     }
 }
 
@@ -225,16 +275,16 @@ fun LabDetailScreen(labId: String, onBack: () -> Unit, onModelClick: (String) ->
                 else -> EmptyState("Lab not found")
             }
         } else {
+            val palette = LocalAppPalette.current
+            val titleStyle = MaterialTheme.typography.titleSmall
+            val onSurface = MaterialTheme.colorScheme.onSurface
+            val logoColorFilter = remember(onSurface) { ColorFilter.tint(onSurface) }
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(MinGridCellWidth),
                 modifier = Modifier.weight(1f),
                 contentPadding = listPadding,
             ) {
-                item(
-                    key = "header",
-                    contentType = "header",
-                    span = { GridItemSpan(maxLineSpan) },
-                ) {
+                item(key = "header", contentType = "header", span = { GridItemSpan(maxLineSpan) }) {
                     Column {
                         LabDetailHeader(lab)
                         SectionHeader("Models (${lab.modelCount})")
@@ -242,7 +292,14 @@ fun LabDetailScreen(labId: String, onBack: () -> Unit, onModelClick: (String) ->
                     }
                 }
                 items(state.models, key = { it.id }, contentType = { "model" }) { model ->
-                    CanonicalModelRow(model) { onModelClick(model.id) }
+                    CanonicalModelRow(
+                        model = model,
+                        palette = palette,
+                        titleStyle = titleStyle,
+                        logoTint = onSurface,
+                        logoColorFilter = logoColorFilter,
+                        onClick = { onModelClick(model.id) },
+                    )
                 }
             }
         }

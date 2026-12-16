@@ -27,6 +27,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.ronellsalunke.modellm.data.model.Provider
@@ -45,6 +48,7 @@ import dev.ronellsalunke.modellm.ui.components.SyncBanner
 import dev.ronellsalunke.modellm.ui.components.catalogShortcuts
 import dev.ronellsalunke.modellm.ui.components.navigationBarBottomPadding
 import dev.ronellsalunke.modellm.ui.components.tabScreenPadding
+import dev.ronellsalunke.modellm.ui.theme.AppPalette
 import dev.ronellsalunke.modellm.ui.theme.Dimens
 import dev.ronellsalunke.modellm.ui.theme.LocalAppPalette
 import dev.ronellsalunke.modellm.ui.theme.MonoLabelStyle
@@ -61,7 +65,10 @@ fun ProvidersListScreen(
     var query by rememberSaveable { mutableStateOf("") }
     val providers =
         remember(state.providers, query) {
-            state.providers.filter { it.name.contains(query, true) || it.id.contains(query, true) }
+            if (query.isEmpty()) state.providers
+            else state.providers.filter {
+                it.name.contains(query, true) || it.id.contains(query, true)
+            }
         }
     val searchFocusRequester = remember { FocusRequester() }
     Column(
@@ -78,39 +85,72 @@ fun ProvidersListScreen(
             focusRequester = searchFocusRequester,
         )
         SyncBanner(state.lastSyncedAt, state.syncState, viewModel::refresh)
-        AppPullToRefreshBox(
-            isRefreshing = state.syncState is SyncState.Running,
+        ProvidersListContent(
+            state = state,
+            providers = providers,
+            query = query,
+            onClearQuery = { query = "" },
             onRefresh = viewModel::refresh,
+            onProviderClick = onProviderClick,
+            gridState = gridState,
             modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun ProvidersListContent(
+    state: ProvidersUiState,
+    providers: List<Provider>,
+    query: String,
+    onClearQuery: () -> Unit,
+    onRefresh: () -> Unit,
+    onProviderClick: (String) -> Unit,
+    gridState: LazyGridState,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalAppPalette.current
+    val titleStyle = MaterialTheme.typography.titleSmall
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val logoColorFilter = remember(onSurface) { ColorFilter.tint(onSurface) }
+    AppPullToRefreshBox(
+        isRefreshing = state.syncState is SyncState.Running,
+        onRefresh = onRefresh,
+        modifier = modifier,
+    ) {
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(MinGridCellWidth),
+            modifier = Modifier.fillMaxSize(),
+            state = gridState,
+            contentPadding =
+                PaddingValues(
+                    bottom = navigationAreaBottomPadding() + navigationBarBottomPadding(),
+                ),
         ) {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(MinGridCellWidth),
-                modifier = Modifier.fillMaxSize(),
-                state = gridState,
-                contentPadding =
-                    PaddingValues(
-                        bottom = navigationAreaBottomPadding() + navigationBarBottomPadding(),
-                    ),
-            ) {
-                if (providers.isEmpty()) {
-                    item(
-                        key = "empty_state",
-                        contentType = "empty_state",
-                        span = { GridItemSpan(maxLineSpan) },
-                    ) {
-                        ProvidersEmptyState(
-                            query = query,
-                            syncState = state.syncState,
-                            loading = state.loading,
-                            lastSyncedAt = state.lastSyncedAt,
-                            onClearQuery = { query = "" },
-                            onRetry = viewModel::refresh,
-                        )
-                    }
+            if (providers.isEmpty()) {
+                item(
+                    key = "empty_state", contentType = "empty_state",
+                    span = { GridItemSpan(maxLineSpan) },
+                ) {
+                    ProvidersEmptyState(
+                        query = query,
+                        syncState = state.syncState,
+                        loading = state.loading,
+                        lastSyncedAt = state.lastSyncedAt,
+                        onClearQuery = onClearQuery,
+                        onRetry = onRefresh,
+                    )
                 }
-                items(providers, key = { it.id }, contentType = { "provider" }) { provider ->
-                    ProviderRow(provider = provider, onProviderClick = onProviderClick)
-                }
+            }
+            items(providers, key = { it.id }, contentType = { "provider" }) { provider ->
+                ProviderRow(
+                    provider = provider,
+                    palette = palette,
+                    titleStyle = titleStyle,
+                    logoTint = onSurface,
+                    logoColorFilter = logoColorFilter,
+                    onProviderClick = onProviderClick,
+                )
             }
         }
     }
@@ -146,7 +186,14 @@ private fun ProvidersEmptyState(
 }
 
 @Composable
-private fun ProviderRow(provider: Provider, onProviderClick: (String) -> Unit) {
+private fun ProviderRow(
+    provider: Provider,
+    onProviderClick: (String) -> Unit,
+    palette: AppPalette = LocalAppPalette.current,
+    titleStyle: TextStyle = MaterialTheme.typography.titleSmall,
+    logoTint: Color = MaterialTheme.colorScheme.onSurface,
+    logoColorFilter: ColorFilter = remember(logoTint) { ColorFilter.tint(logoTint) },
+) {
     Column(Modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth()
@@ -156,14 +203,19 @@ private fun ProviderRow(provider: Provider, onProviderClick: (String) -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Dimens.md),
         ) {
-            ProviderLogo(provider.id, provider.name)
+            ProviderLogo(
+                providerId = provider.id,
+                name = provider.name,
+                tint = logoTint,
+                colorFilter = logoColorFilter,
+            )
             Column(
                 Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(Dimens.xs),
             ) {
                 Text(
                     provider.name,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = titleStyle,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -171,7 +223,7 @@ private fun ProviderRow(provider: Provider, onProviderClick: (String) -> Unit) {
                     Text(
                         it,
                         style = MonoLabelStyle,
-                        color = LocalAppPalette.current.textTertiary,
+                        color = palette.textTertiary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -179,6 +231,6 @@ private fun ProviderRow(provider: Provider, onProviderClick: (String) -> Unit) {
             }
             Text(groupedNumber(provider.modelCount), style = MonoLabelStyle)
         }
-        CatalogDivider()
+        CatalogDivider(color = palette.border)
     }
 }

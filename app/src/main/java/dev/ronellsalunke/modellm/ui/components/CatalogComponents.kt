@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -50,8 +51,8 @@ import dev.ronellsalunke.modellm.ui.theme.LocalAppPalette
 private val SearchFieldHeight = 56.dp
 
 @Composable
-fun CatalogDivider() =
-    HorizontalDivider(thickness = Dimens.hairline, color = LocalAppPalette.current.border)
+fun CatalogDivider(color: Color = LocalAppPalette.current.border) =
+    HorizontalDivider(thickness = Dimens.hairline, color = color)
 
 /** Minimum height shared by the catalog list rows so every tab's rows line up. */
 val CatalogRowMinHeight = 64.dp
@@ -81,6 +82,11 @@ fun SearchField(
     focusRequester: FocusRequester = remember { FocusRequester() },
 ) {
     val palette = LocalAppPalette.current
+    val baseTextStyle = MaterialTheme.typography.bodyMedium
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val inputTextStyle =
+        remember(baseTextStyle, onSurface) { baseTextStyle.copy(color = onSurface) }
+    val cursorBrush = remember(palette.brand) { SolidColor(palette.brand) }
     val dismissFocus = dismissCatalogFocus()
     Row(
         modifier
@@ -100,11 +106,8 @@ fun SearchField(
             value = query,
             onValueChange = onQueryChange,
             singleLine = true,
-            textStyle =
-                MaterialTheme.typography.bodyMedium.copy(
-                    color = MaterialTheme.colorScheme.onSurface
-                ),
-            cursorBrush = SolidColor(palette.brand),
+            textStyle = inputTextStyle,
+            cursorBrush = cursorBrush,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { dismissFocus() }),
             modifier =
@@ -120,7 +123,7 @@ fun SearchField(
                         Text(
                             label,
                             color = palette.textTertiary,
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = baseTextStyle,
                         )
                     }
                     field()
