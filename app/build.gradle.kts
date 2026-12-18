@@ -25,6 +25,16 @@ if (keystorePropertiesFile.exists()) {
     }
 }
 
+val appVersionName = "1.0.5" // x-release-please-version
+val appVersionCode = appVersionName.split('.').let { parts ->
+    require(parts.size == 3) { "Expected MAJOR.MINOR.PATCH versionName, got: $appVersionName" }
+    val (major, minor, patch) = parts.map(String::toInt)
+    require(minor in 0..99 && patch in 0..99) {
+        "Minor and patch versions must be in 0..99, got: $appVersionName"
+    }
+    major * 10_000 + minor * 100 + patch
+}
+
 android {
     namespace = "dev.ronellsalunke.modellm"
     compileSdk {
@@ -37,8 +47,8 @@ android {
         applicationId = "dev.ronellsalunke.modellm"
         minSdk = 24
         targetSdk = 37
-        versionCode = 7
-        versionName = "1.0.5"
+        versionCode = appVersionCode
+        versionName = appVersionName
     }
 
     signingConfigs {
