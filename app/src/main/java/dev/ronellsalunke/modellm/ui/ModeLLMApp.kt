@@ -68,6 +68,7 @@ import dev.ronellsalunke.modellm.ui.components.LocalNavigationAreaBottomPadding
 import dev.ronellsalunke.modellm.ui.components.LocalWideLayout
 import dev.ronellsalunke.modellm.ui.components.isControlShortcut
 import dev.ronellsalunke.modellm.ui.components.rememberFloatingTabBarScrollBehavior
+import dev.ronellsalunke.modellm.ui.components.scrollToTop
 import dev.ronellsalunke.modellm.ui.labs.LabDetailScreen
 import dev.ronellsalunke.modellm.ui.licenses.LicensesScreen
 import dev.ronellsalunke.modellm.ui.models.CanonicalModelDetailScreen
@@ -153,12 +154,7 @@ private fun AppShell(
         navigator.popToRoot()
         scope.launch {
             if (wasAtRoot && !pagerState.isScrollInProgress && page == pagerState.settledPage) {
-                val gridState = tabGridStates[page]
-                val visibleCount = gridState.layoutInfo.visibleItemsInfo.size
-                if (visibleCount > 0 && gridState.firstVisibleItemIndex > visibleCount) {
-                    gridState.scrollToItem(visibleCount)
-                }
-                gridState.animateScrollToItem(index = 0)
+                tabGridStates[page].scrollToTop()
             } else {
                 pagerState.animateScrollToPage(page)
             }

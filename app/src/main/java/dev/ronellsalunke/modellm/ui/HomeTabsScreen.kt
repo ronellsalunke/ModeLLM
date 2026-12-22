@@ -22,7 +22,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -33,14 +35,18 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.ronellsalunke.modellm.R
+import dev.ronellsalunke.modellm.data.model.ModelFilters
 import dev.ronellsalunke.modellm.ui.components.CatalogDivider
+import dev.ronellsalunke.modellm.ui.components.CatalogScreenState
 import dev.ronellsalunke.modellm.ui.components.HomeTopAppBar
 import dev.ronellsalunke.modellm.ui.components.LocalTabPageActive
 import dev.ronellsalunke.modellm.ui.components.TooltipIconButton
+import dev.ronellsalunke.modellm.ui.components.scrollToTop
 import dev.ronellsalunke.modellm.ui.components.tabScreenPadding
 import dev.ronellsalunke.modellm.ui.labs.LabsScreen
 import dev.ronellsalunke.modellm.ui.models.ModelFiltersSheet
 import dev.ronellsalunke.modellm.ui.models.ModelsListScreen
+import dev.ronellsalunke.modellm.ui.models.ModelsUiState
 import dev.ronellsalunke.modellm.ui.models.ModelsViewModel
 import dev.ronellsalunke.modellm.ui.models.activeFilters
 import dev.ronellsalunke.modellm.ui.navigation.AppNavigator
@@ -107,13 +113,57 @@ internal fun HomeTabsScreen(
         }
     }
 
-    if (showFilterSheet) {
+    HomeFilterSheet(
+        visible = showFilterSheet,
+        modelsState = modelsState,
+        modelsGridState = tabGridStates[CatalogTab.Models.ordinal],
+        onDismiss = { showFilterSheet = false },
+        onUpdateFilters = modelsViewModel::updateFilters,
+        onClearFilters = modelsViewModel::clearFilters,
+    )
+}
+
+@Composable
+private fun HomeFilterSheet(
+    visible: Boolean,
+    modelsState: ModelsUiState,
+    modelsGridState: LazyGridState,
+    onDismiss: () -> Unit,
+    onUpdateFilters: ((ModelFilters) -> ModelFilters) -> Unit,
+    onClearFilters: () -> Unit,
+) {
+    var pendingResetScroll by remember { mutableStateOf(false) }
+    var resetScrollTrigger by remember { mutableIntStateOf(0) }
+    LaunchedEffect(
+        resetScrollTrigger,
+        modelsState.filters,
+        modelsState.appliedFilters,
+        modelsState.screenState,
+    ) {
+        if (!pendingResetScroll) return@LaunchedEffect
+        val loaded = modelsState.screenState as? CatalogScreenState.Loaded ?: return@LaunchedEffect
+        if (
+            modelsState.filters == ModelFilters() &&
+            modelsState.appliedFilters == ModelFilters() &&
+            loaded.data.isNotEmpty()
+        ) {
+            pendingResetScroll = false
+            modelsGridState.scrollToTop()
+        }
+    }
+    if (visible) {
         ModelFiltersSheet(
             filters = modelsState.filters,
-            providers = modelsState.providers,
-            labs = modelsState.labs,
-            onDismiss = { showFilterSheet = false },
-            onUpdateFilters = modelsViewModel::updateFilters,
+            onDismiss = onDismiss,
+            onUpdateFilters = { transform ->
+                pendingResetScroll = false
+                onUpdateFilters(transform)
+            },
+            onReset = {
+                onClearFilters()
+                pendingResetScroll = true
+                resetScrollTrigger++
+            },
         )
     }
 }
@@ -139,11 +189,11 @@ private fun HomeTopBar(
             }
         },
         actions = {
-            TooltipIconButton(text = "Search", onClick = onOpenSearch) {
-                Icon(Icons.Default.Search, contentDescription = "Search")
-            }
             if (showFilters) {
                 FilterBadgeAction(activeFiltersCount, onOpenFilters)
+            }
+            TooltipIconButton(text = "Search", onClick = onOpenSearch) {
+                Icon(Icons.Default.Search, contentDescription = "Search")
             }
             TooltipIconButton(text = "Settings", onClick = onSettings) {
                 Icon(Icons.Default.Settings, contentDescription = "Settings")

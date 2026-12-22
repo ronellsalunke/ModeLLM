@@ -32,8 +32,12 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -238,6 +242,18 @@ fun <T> CatalogPullToRefreshGrid(
     val bottomPadding = navigationAreaBottomPadding() + navigationBarBottomPadding()
     val shimmerProgress =
         if (screenState is CatalogScreenState.Loading) rememberShimmerProgress() else null
+    var wasRefreshing by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isRefreshing) {
+        if (isRefreshing) {
+            wasRefreshing = true
+        } else if (wasRefreshing) {
+            wasRefreshing = false
+            if (screenState is CatalogScreenState.Loaded && displayedItems.isNotEmpty()) {
+                gridState.scrollToTop()
+            }
+        }
+    }
 
     AppPullToRefreshBox(
         isRefreshing = isRefreshing,

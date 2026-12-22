@@ -25,6 +25,7 @@ private const val StateFlowStopTimeoutMillis = 5_000L
 
 data class ModelsUiState(
     val filters: ModelFilters = ModelFilters(),
+    val appliedFilters: ModelFilters? = null,
     val screenState: CatalogScreenState<List<CanonicalModel>> = CatalogScreenState.Loading,
     val providers: List<Provider> = emptyList(),
     val labs: List<Lab> = emptyList(),
@@ -103,6 +104,7 @@ class ModelsViewModel(
                     )
                 ModelsUiState(
                     filters = currentFilters,
+                    appliedFilters = result?.selection?.filters,
                     screenState = screenState,
                     providers = meta.providers,
                     labs = meta.labs,
