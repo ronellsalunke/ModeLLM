@@ -85,7 +85,7 @@ class HomeSearchViewModel(
         viewModelScope.launch { recentSearchesRepository.add(value) }
     }
 
-    fun clearRecentSearches() {
-        viewModelScope.launch { recentSearchesRepository.clear() }
+    fun removeRecentSearch(value: String) {
+        viewModelScope.launch { recentSearchesRepository.remove(value) }
     }
 }

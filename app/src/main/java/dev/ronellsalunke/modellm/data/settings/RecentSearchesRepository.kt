@@ -47,8 +47,19 @@ class RecentSearchesRepository(private val dataStore: DataStore<Preferences>) {
         }
     }
 
-    suspend fun clear() {
-        editSafely { preferences -> preferences.remove(RECENT_SEARCHES) }
+    suspend fun remove(query: String) {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return
+        editSafely { preferences ->
+            val updated =
+                decode(preferences[RECENT_SEARCHES])
+                    .filterNot { it.equals(trimmed, ignoreCase = true) }
+            if (updated.isEmpty()) {
+                preferences.remove(RECENT_SEARCHES)
+            } else {
+                preferences[RECENT_SEARCHES] = Json.encodeToString(updated)
+            }
+        }
     }
 
     private suspend fun editSafely(transform: (MutablePreferences) -> Unit) {

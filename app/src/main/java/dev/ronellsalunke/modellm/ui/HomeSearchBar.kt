@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -34,7 +35,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,7 +42,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -56,14 +55,19 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
+import androidx.navigationevent.NavigationEvent
 import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.NavigationEventTransitionState
 import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.NavigationEventState
 import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.ronellsalunke.modellm.data.model.CanonicalModel
 import dev.ronellsalunke.modellm.data.model.Lab
@@ -88,6 +92,10 @@ import org.koin.androidx.compose.koinViewModel
 
 private val RecentRowMinHeight = 48.dp
 private val RecentIconSize = 20.dp
+private val RecentRemoveIconSize = 18.dp
+private val SearchBackSwipeMaxShift = 24.dp
+private val SearchBackSwipeCornerRadius = 28.dp
+private const val SearchBackSwipeMinScale = 0.9f
 private const val SearchSlideDivisor = 24
 
 @Composable
@@ -136,7 +144,9 @@ private fun HomeSearchContent(
     val palette = LocalAppPalette.current
     val trimmedQuery = textFieldState.text.toString().trim()
 
-    SearchOverlayEffects(visible, textFieldState, inputFocusRequester, viewModel)
+    val backEventState = rememberNavigationEventState(NavigationEventInfo.None)
+    val backSwipeState = remember { SearchBackSwipeState() }
+    SearchOverlayEffects(visible, textFieldState, inputFocusRequester, viewModel, backSwipeState)
 
     val closeSearch: () -> Unit = {
         keyboardController?.hide()
@@ -150,43 +160,105 @@ private fun HomeSearchContent(
     }
 
     NavigationBackHandler(
-        state = rememberNavigationEventState(NavigationEventInfo.None),
+        state = backEventState,
         isBackEnabled = visible,
-        onBackCompleted = closeSearch,
+        onBackCancelled = backSwipeState::reset,
+        onBackCompleted = {
+            backSwipeState.onBackCompleted(backEventState.transitionState)
+            closeSearch()
+        },
     )
 
     val topInsets =
         WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top)
-    Surface(
-        modifier = Modifier.fillMaxSize().dismissSearchOnEscape(closeSearch),
-        color = palette.background,
-    ) {
+    val surfaceModifier =
+        Modifier.fillMaxSize()
+            .searchBackSwipe(backEventState, backSwipeState)
+            .dismissSearchOnEscape(closeSearch)
+    Surface(modifier = surfaceModifier, color = palette.background) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(topInsets).tabScreenPadding()) {
             HomeSearchInputField(
-                textFieldState = textFieldState,
-                placeholder = activeTab.searchPlaceholder,
-                focusRequester = inputFocusRequester,
-                onSearch = { submitted ->
-                    submitted.trim().takeIf(String::isNotEmpty)?.let(viewModel::saveSearch)
-                },
+                textFieldState, activeTab.searchPlaceholder, inputFocusRequester,
+                onSearch = { it.trim().takeIf(String::isNotEmpty)?.let(viewModel::saveSearch) },
                 onBack = closeSearch,
             )
             CatalogDivider(color = palette.border)
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                HomeSearchBody(
-                    activeTab = activeTab,
-                    trimmedQuery = trimmedQuery,
-                    state = state,
-                    onSelectRecent = { recent ->
-                        textFieldState.setTextAndPlaceCursorAtEnd(recent)
-                        viewModel.saveSearch(recent)
-                    },
-                    onClearRecent = viewModel::clearRecentSearches,
-                    onSelectResult = onSelectResult,
-                )
-            }
+            HomeSearchBody(
+                activeTab = activeTab,
+                trimmedQuery = trimmedQuery,
+                state = state,
+                onSelectRecent = {
+                    textFieldState.setTextAndPlaceCursorAtEnd(it)
+                    viewModel.saveSearch(it)
+                },
+                onRemoveRecent = viewModel::removeRecentSearch,
+                onSelectResult = onSelectResult,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
         }
     }
+}
+
+private class SearchBackSwipeState {
+    var lastProgress: Float = 0f
+        private set
+    var lastSwipeEdge: Int = NavigationEvent.EDGE_NONE
+        private set
+    var exitingFromBack: Boolean by mutableStateOf(false)
+        private set
+
+    fun recordProgress(event: NavigationEvent) {
+        lastProgress = event.progress
+        lastSwipeEdge = event.swipeEdge
+    }
+
+    fun onBackCompleted(transitionState: NavigationEventTransitionState) {
+        (transitionState as? NavigationEventTransitionState.InProgress)
+            ?.latestEvent
+            ?.let(::recordProgress)
+        exitingFromBack = true
+    }
+
+    fun reset() {
+        lastProgress = 0f
+        lastSwipeEdge = NavigationEvent.EDGE_NONE
+        exitingFromBack = false
+    }
+}
+
+private fun Modifier.searchBackSwipe(
+    backEventState: NavigationEventState<out NavigationEventInfo>,
+    swipeState: SearchBackSwipeState,
+): Modifier = graphicsLayer {
+    val inProgressEvent =
+        (backEventState.transitionState as? NavigationEventTransitionState.InProgress)?.latestEvent
+    if (inProgressEvent != null) {
+        swipeState.recordProgress(inProgressEvent)
+    }
+    val progress =
+        when {
+            inProgressEvent != null -> inProgressEvent.progress
+            swipeState.exitingFromBack -> swipeState.lastProgress
+            else -> 0f
+        }
+    val swipeEdge =
+        when {
+            inProgressEvent != null -> inProgressEvent.swipeEdge
+            swipeState.exitingFromBack -> swipeState.lastSwipeEdge
+            else -> NavigationEvent.EDGE_NONE
+        }
+    val scale = 1f - progress * (1f - SearchBackSwipeMinScale)
+    val direction = if (swipeEdge == NavigationEvent.EDGE_RIGHT) -1f else 1f
+    scaleX = scale
+    scaleY = scale
+    translationX = direction * progress * SearchBackSwipeMaxShift.toPx()
+    shape =
+        if (progress > 0f) {
+            RoundedCornerShape(SearchBackSwipeCornerRadius * progress)
+        } else {
+            RectangleShape
+        }
+    clip = progress > 0f
 }
 
 @Composable
@@ -195,12 +267,14 @@ private fun SearchOverlayEffects(
     textFieldState: TextFieldState,
     focusRequester: FocusRequester,
     viewModel: HomeSearchViewModel,
+    backSwipeState: SearchBackSwipeState,
 ) {
     val queryText = textFieldState.text.toString()
     var wasVisible by remember { mutableStateOf(visible) }
     LaunchedEffect(queryText) { viewModel.setQuery(queryText) }
     LaunchedEffect(visible) {
         if (visible) {
+            backSwipeState.reset()
             if (!wasVisible) {
                 textFieldState.clearText()
                 viewModel.setQuery("")
@@ -218,22 +292,25 @@ private fun HomeSearchBody(
     trimmedQuery: String,
     state: HomeSearchUiState,
     onSelectRecent: (String) -> Unit,
-    onClearRecent: () -> Unit,
+    onRemoveRecent: (String) -> Unit,
     onSelectResult: (NavKey) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    if (trimmedQuery.isEmpty()) {
-        RecentSearchesSection(
-            recentSearches = state.recentSearches,
-            onSelectRecent = onSelectRecent,
-            onClearRecent = onClearRecent,
-        )
-    } else {
-        SearchResultsList(
-            activeTab = activeTab,
-            query = trimmedQuery,
-            state = state,
-            onSelectResult = onSelectResult,
-        )
+    Box(modifier) {
+        if (trimmedQuery.isEmpty()) {
+            RecentSearchesSection(
+                recentSearches = state.recentSearches,
+                onSelectRecent = onSelectRecent,
+                onRemoveRecent = onRemoveRecent,
+            )
+        } else {
+            SearchResultsList(
+                activeTab = activeTab,
+                query = trimmedQuery,
+                state = state,
+                onSelectResult = onSelectResult,
+            )
+        }
     }
 }
 
@@ -292,57 +369,47 @@ private fun HomeSearchInputField(
 private fun RecentSearchesSection(
     recentSearches: List<String>,
     onSelectRecent: (String) -> Unit,
-    onClearRecent: () -> Unit,
+    onRemoveRecent: (String) -> Unit,
 ) {
     if (recentSearches.isEmpty()) return
     val palette = LocalAppPalette.current
-    Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = Dimens.lg, top = Dimens.xs, end = Dimens.sm),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                "Recent searches",
-                style = MaterialTheme.typography.labelLarge,
-                color = palette.textSecondary,
-            )
-            TextButton(
-                onClick = onClearRecent,
-                colors = ButtonDefaults.textButtonColors(contentColor = palette.brandText),
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = navigationBarBottomPadding()),
+    ) {
+        items(recentSearches, key = { it }) { recent ->
+            Row(
+                Modifier.fillMaxWidth()
+                    .heightIn(min = RecentRowMinHeight)
+                    .clickable { onSelectRecent(recent) }
+                    .padding(start = Dimens.lg, end = Dimens.xs),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Dimens.md),
             ) {
-                Text("Clear")
-            }
-        }
-        LazyColumn(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(bottom = navigationBarBottomPadding()),
-        ) {
-            items(recentSearches, key = { it }) { recent ->
-                Row(
-                    Modifier.fillMaxWidth()
-                        .heightIn(min = RecentRowMinHeight)
-                        .clickable { onSelectRecent(recent) }
-                        .padding(horizontal = Dimens.lg, vertical = Dimens.sm),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.md),
-                ) {
+                Icon(
+                    Icons.Default.History,
+                    contentDescription = null,
+                    tint = palette.textTertiary,
+                    modifier = Modifier.size(RecentIconSize),
+                )
+                Text(
+                    recent,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                IconButton(onClick = { onRemoveRecent(recent) }) {
                     Icon(
-                        Icons.Default.History,
-                        contentDescription = null,
+                        Icons.Default.Close,
+                        contentDescription = "Remove $recent",
                         tint = palette.textTertiary,
-                        modifier = Modifier.size(RecentIconSize),
-                    )
-                    Text(
-                        recent,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.size(RecentRemoveIconSize),
                     )
                 }
-                CatalogDivider(color = palette.border)
             }
+            CatalogDivider(color = palette.border)
         }
     }
 }
