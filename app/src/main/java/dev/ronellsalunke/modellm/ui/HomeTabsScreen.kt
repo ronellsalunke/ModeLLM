@@ -16,8 +16,10 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingToolbarScrollBehavior
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -177,6 +179,7 @@ private fun HomeFilterSheet(
 private fun ModelsUiState.hasLoadedModels(): Boolean =
     (screenState as? CatalogScreenState.Loaded)?.data?.isNotEmpty() == true
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun HomeTopBar(
     showFilters: Boolean,
@@ -202,15 +205,24 @@ private fun HomeTopBar(
                 FilterBadgeAction(activeFiltersCount, onOpenFilters)
             }
             TooltipIconButton(text = "Search", onClick = onOpenSearch) {
-                Icon(Icons.Default.Search, contentDescription = "Search")
+                Icon(
+                    Icons.Default.Search,
+                    contentDescription = "Search",
+                    modifier = Modifier.size(IconButtonDefaults.extraSmallIconSize),
+                )
             }
             TooltipIconButton(text = "Settings", onClick = onSettings) {
-                Icon(Icons.Default.Settings, contentDescription = "Settings")
+                Icon(
+                    Icons.Default.Settings,
+                    contentDescription = "Settings",
+                    modifier = Modifier.size(IconButtonDefaults.extraSmallIconSize),
+                )
             }
         },
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun FilterBadgeAction(
     activeFilterCount: Int,
@@ -232,6 +244,7 @@ private fun FilterBadgeAction(
                 contentDescription =
                     if (activeFilterCount == 0) "Filters"
                     else "Filters, $activeFilterCount active",
+                modifier = Modifier.size(IconButtonDefaults.extraSmallIconSize),
             )
         }
     }

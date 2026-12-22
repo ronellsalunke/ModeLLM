@@ -3,10 +3,13 @@ package dev.ronellsalunke.modellm.ui.components
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarColors
@@ -60,13 +63,19 @@ fun SmallBackTopAppBar(title: String, onBack: () -> Unit) {
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BackIconButton(onBack: () -> Unit) {
     TooltipIconButton(text = "Back", onClick = onBack) {
-        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+        Icon(
+            Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = "Back",
+            modifier = Modifier.size(IconButtonDefaults.extraSmallIconSize),
+        )
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ShareIconButton(url: String) {
     val context = LocalContext.current
@@ -81,7 +90,11 @@ fun ShareIconButton(url: String) {
             context.startActivity(Intent.createChooser(send, null))
         },
     ) {
-        Icon(Icons.Default.Share, contentDescription = "Share")
+        Icon(
+            Icons.Default.Share,
+            contentDescription = "Share",
+            modifier = Modifier.size(IconButtonDefaults.extraSmallIconSize),
+        )
     }
 }
 
