@@ -39,10 +39,11 @@ class BaselineProfileGenerator {
         startActivityAndWait()
 
         // Search. Compose exposes the editable node as an EditText, apart from its label node.
-        click(By.clazz(EditText::class.java))
+        click(By.desc("Search"))
         find(By.clazz(EditText::class.java)).text = "gpt"
         device.waitForIdle()
         click(By.desc("Clear search"))
+        click(By.desc("Back"))
 
         // Filters sheet.
         click(By.desc("Filters"))

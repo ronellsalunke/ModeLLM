@@ -13,16 +13,15 @@ import dev.ronellsalunke.modellm.data.sync.NetworkMonitor
 import dev.ronellsalunke.modellm.ui.components.CatalogScreenState
 import dev.ronellsalunke.modellm.ui.components.resolveCatalogListState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlin.time.Duration.Companion.milliseconds
+
+private const val StateFlowStopTimeoutMillis = 5_000L
 
 data class ModelsUiState(
     val filters: ModelFilters = ModelFilters(),
@@ -34,12 +33,11 @@ data class ModelsUiState(
 )
 
 private data class ModelSelection(
-    val query: String,
     val filters: ModelFilters,
     val lastSyncedAt: Long?,
 ) {
     val hasActiveFilter: Boolean
-        get() = query.isNotBlank() || filters != ModelFilters()
+        get() = filters != ModelFilters()
 }
 
 private data class ModelResults(
@@ -54,17 +52,15 @@ private data class CatalogMeta(
     val isOnline: Boolean,
 )
 
-@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class)
 class ModelsViewModel(
     repository: CatalogRepository,
     private val scheduler: CatalogSyncScheduler,
     networkMonitor: NetworkMonitor,
 ) : ViewModel() {
-    private val query = MutableStateFlow("")
     private val filters = MutableStateFlow(ModelFilters())
     private val selection =
         combine(
-            query.debounce(150.milliseconds),
             filters,
             repository.observeLastSyncedAt(),
             ::ModelSelection,
@@ -72,11 +68,15 @@ class ModelsViewModel(
     private val results =
         selection
             .flatMapLatest { selected ->
-                repository.observeCanonicalModels(selected.query, selected.filters).map { models ->
+                repository.observeCanonicalModels("", selected.filters).map { models ->
                     ModelResults(selected, models)
                 }
             }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(StateFlowStopTimeoutMillis),
+                null,
+            )
     private val catalogMeta =
         combine(
             repository.observeProviders(),
@@ -110,11 +110,11 @@ class ModelsViewModel(
                     lastSyncedAt = lastSyncedAt,
                 )
             }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ModelsUiState())
-
-    fun setQuery(value: String) {
-        query.value = value
-    }
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(StateFlowStopTimeoutMillis),
+                ModelsUiState(),
+            )
 
     fun setFilters(value: ModelFilters) {
         filters.value = value

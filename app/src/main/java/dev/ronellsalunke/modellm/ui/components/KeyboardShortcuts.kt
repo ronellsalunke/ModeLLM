@@ -22,7 +22,7 @@ internal fun KeyEvent.isControlShortcut(): Boolean =
     type == KeyEventType.KeyDown && isCtrlPressed && nativeKeyEvent.repeatCount == 0
 
 internal class CatalogShortcutActions(
-    val searchFocus: FocusRequester,
+    val openSearch: () -> Unit,
     val refresh: () -> Unit,
 )
 
@@ -39,7 +39,7 @@ internal class CatalogShortcutState(
         val current = actions
         if (current == null || !event.isControlShortcut()) return false
         return when (event.key) {
-            Key.F -> { current.searchFocus.requestFocus(); true }
+            Key.F -> { current.openSearch(); true }
             Key.R -> { current.refresh(); true }
             else -> false
         }
@@ -74,14 +74,18 @@ internal fun Modifier.dismissSearchOnEscape(onDismiss: () -> Unit): Modifier =
 
 @Composable
 fun Modifier.catalogShortcuts(
-    searchFocusRequester: FocusRequester,
+    openSearch: () -> Unit,
     onRefresh: () -> Unit,
 ): Modifier {
     val shortcuts = LocalCatalogShortcuts.current
     val active = LocalTabPageActive.current
+    val search by rememberUpdatedState(openSearch)
     val refresh by rememberUpdatedState(onRefresh)
-    val actions = remember(searchFocusRequester) {
-        CatalogShortcutActions(searchFocusRequester) { refresh() }
+    val actions = remember {
+        CatalogShortcutActions(
+            openSearch = { search() },
+            refresh = { refresh() },
+        )
     }
     DisposableEffect(shortcuts, actions, active) {
         if (active) shortcuts?.actions = actions

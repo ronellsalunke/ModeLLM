@@ -75,56 +75,36 @@ fun rememberRelativeTime(timestamp: Long?): String {
 }
 
 /**
- * Displays freshness and non-blocking refresh status when a local catalog snapshot exists.
+ * Displays a non-blocking API refresh error when a local catalog snapshot exists.
  *
  * Offline-first rule: when cached data is present, missing network connectivity does not surface
  * an error banner.
  */
 @Composable
 fun SyncBanner(lastSyncedAt: Long?, state: SyncState, onRetry: () -> Unit) {
-    if (lastSyncedAt == null) return
-    val time = rememberRelativeTime(lastSyncedAt)
     val apiError = (state as? SyncState.Failed)?.error as? SyncError.Api
-    Column(
+    if (lastSyncedAt == null || apiError == null) return
+    Row(
         Modifier.fillMaxWidth()
             .background(LocalAppPalette.current.surface)
-            .padding(horizontal = Dimens.lg),
+            .padding(horizontal = Dimens.lg, vertical = Dimens.xs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
-            "Updated $time",
+            "Couldn't refresh. Showing saved catalog.",
             style = MaterialTheme.typography.bodySmall,
             color = LocalAppPalette.current.textSecondary,
-            modifier = Modifier.padding(vertical = Dimens.sm),
+            modifier = Modifier.weight(1f),
         )
-        if (state is SyncState.Running) {
-            Text(
-                "Refreshing catalog…",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(bottom = Dimens.sm),
-            )
-        }
-        if (apiError != null) {
-            Row(
-                Modifier.fillMaxWidth().padding(bottom = Dimens.xs),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    "Couldn't refresh. Showing saved catalog.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = LocalAppPalette.current.textSecondary,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    onClick = onRetry,
-                    colors =
-                        ButtonDefaults.textButtonColors(
-                            contentColor = LocalAppPalette.current.brandText,
-                        ),
-                ) {
-                    Text("Retry")
-                }
-            }
+        TextButton(
+            onClick = onRetry,
+            colors =
+                ButtonDefaults.textButtonColors(
+                    contentColor = LocalAppPalette.current.brandText,
+                ),
+        ) {
+            Text("Retry")
         }
     }
     CatalogDivider()
@@ -398,20 +378,12 @@ internal fun FeedbackStatesDarkPreview() {
     }
 }
 
-@Preview(name = "Sync Banner States", showBackground = true, widthDp = 360)
+@Preview(name = "Sync Banner - API Error", showBackground = true, widthDp = 360)
 @Composable
 internal fun SyncBannerPreview() {
     val syncedAt = System.currentTimeMillis() - PreviewSyncedOffsetMillis
     ModeLLMTheme(darkTheme = false, animateThemeChanges = false) {
-        Column(
-            Modifier.background(LocalAppPalette.current.background),
-            verticalArrangement = Arrangement.spacedBy(Dimens.md),
-        ) {
-            SyncBanner(
-                lastSyncedAt = syncedAt,
-                state = SyncState.Failed(SyncError.NoNetwork),
-                onRetry = {},
-            )
+        Column(Modifier.background(LocalAppPalette.current.background)) {
             SyncBanner(
                 lastSyncedAt = syncedAt,
                 state =

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.FloatingToolbarScrollBehavior
@@ -36,7 +35,6 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.packInts
 import androidx.compose.ui.zIndex
@@ -59,24 +57,19 @@ import androidx.navigationevent.NavigationEventTransitionState
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.NavigationEventState
 import androidx.navigationevent.compose.rememberNavigationEventState
-import dev.ronellsalunke.modellm.R
 import dev.ronellsalunke.modellm.ui.components.CatalogShortcutState
 import dev.ronellsalunke.modellm.ui.components.FloatingTabBar
 import dev.ronellsalunke.modellm.ui.components.FloatingTabBarClearance
-import dev.ronellsalunke.modellm.ui.components.FloatingTabItem
 import dev.ronellsalunke.modellm.ui.components.FloatingTabRail
 import dev.ronellsalunke.modellm.ui.components.LocalCatalogShortcuts
 import dev.ronellsalunke.modellm.ui.components.LocalDetailShowsBackButton
 import dev.ronellsalunke.modellm.ui.components.LocalNavigationAreaBottomPadding
-import dev.ronellsalunke.modellm.ui.components.LocalTabPageActive
 import dev.ronellsalunke.modellm.ui.components.LocalWideLayout
 import dev.ronellsalunke.modellm.ui.components.isControlShortcut
 import dev.ronellsalunke.modellm.ui.components.rememberFloatingTabBarScrollBehavior
 import dev.ronellsalunke.modellm.ui.labs.LabDetailScreen
-import dev.ronellsalunke.modellm.ui.labs.LabsScreen
 import dev.ronellsalunke.modellm.ui.licenses.LicensesScreen
 import dev.ronellsalunke.modellm.ui.models.CanonicalModelDetailScreen
-import dev.ronellsalunke.modellm.ui.models.ModelsListScreen
 import dev.ronellsalunke.modellm.ui.models.ProviderModelDetailScreen
 import dev.ronellsalunke.modellm.ui.navigation.AppNavigator
 import dev.ronellsalunke.modellm.ui.navigation.CanonicalModelDetailRoute
@@ -91,22 +84,10 @@ import dev.ronellsalunke.modellm.ui.navigation.pushedContentTransform
 import dev.ronellsalunke.modellm.ui.navigation.pushedPopContentTransform
 import dev.ronellsalunke.modellm.ui.navigation.rememberScenePopSwipeEdge
 import dev.ronellsalunke.modellm.ui.providers.ProviderDetailScreen
-import dev.ronellsalunke.modellm.ui.providers.ProvidersListScreen
 import dev.ronellsalunke.modellm.ui.settings.SettingsScreen
 import dev.ronellsalunke.modellm.ui.theme.LocalAppPalette
 import dev.ronellsalunke.modellm.ui.util.ModelsDevLinks
 import kotlinx.coroutines.launch
-
-private enum class CatalogTab(
-    val item: FloatingTabItem,
-    val placeholder: String,
-) {
-    Models(FloatingTabItem("Models", R.drawable.ic_tab_models), "Select a model"),
-    Providers(FloatingTabItem("Providers", R.drawable.ic_tab_providers), "Select a provider"),
-    Labs(FloatingTabItem("Labs", R.drawable.ic_tab_labs), "Select a lab"),
-}
-
-private val TabItems = CatalogTab.entries.map(CatalogTab::item)
 
 private val BackSwipeMaxShift = 24.dp
 private const val BackSwipeMinScale = 0.92f
@@ -380,7 +361,7 @@ private fun appEntries(
             },
         ),
     ) {
-        TabsPager(pagerState, tabGridStates, navigator, swipeEnabled, bottomBarScrollBehavior)
+        HomeTabsScreen(pagerState, tabGridStates, navigator, swipeEnabled, bottomBarScrollBehavior)
     }
     entry<SettingsRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
         SettingsScreen(
@@ -424,56 +405,6 @@ private fun appEntries(
                 )
             },
         )
-    }
-}
-
-@Composable
-private fun TabsPager(
-    pagerState: PagerState,
-    tabGridStates: List<LazyGridState>,
-    navigator: AppNavigator,
-    swipeEnabled: Boolean,
-    scrollBehavior: FloatingToolbarScrollBehavior,
-) {
-    val nestedScrollModifier = if (swipeEnabled) Modifier.nestedScroll(scrollBehavior) else Modifier
-    HorizontalPager(
-        state = pagerState,
-        modifier = Modifier.fillMaxSize().then(nestedScrollModifier),
-        beyondViewportPageCount = CatalogTab.entries.size - 1,
-        userScrollEnabled = swipeEnabled,
-        key = { it },
-    ) { page ->
-        // Composed neighbouring pages must not claim focus or shortcuts. Keyed on the settled page
-        // so a programmatic tab scroll is not interrupted half way through.
-        CompositionLocalProvider(LocalTabPageActive provides (page == pagerState.settledPage)) {
-            TabPage(page = page, navigator = navigator, gridState = tabGridStates[page])
-        }
-    }
-}
-
-@Composable
-private fun TabPage(
-    page: Int,
-    navigator: AppNavigator,
-    gridState: LazyGridState,
-) {
-    when (CatalogTab.entries[page]) {
-        CatalogTab.Models ->
-            ModelsListScreen(
-                onModelClick = { navigator.navigate(CanonicalModelDetailRoute(it.id)) },
-                onSettings = { navigator.navigate(SettingsRoute) },
-                gridState = gridState,
-            )
-        CatalogTab.Providers ->
-            ProvidersListScreen(
-                onProviderClick = { navigator.navigate(ProviderDetailRoute(it)) },
-                gridState = gridState,
-            )
-        CatalogTab.Labs ->
-            LabsScreen(
-                onLabClick = { navigator.navigate(LabDetailRoute(it)) },
-                gridState = gridState,
-            )
     }
 }
 

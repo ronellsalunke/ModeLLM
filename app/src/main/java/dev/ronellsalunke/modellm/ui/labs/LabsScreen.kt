@@ -21,13 +21,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.text.TextStyle
@@ -45,13 +41,11 @@ import dev.ronellsalunke.modellm.ui.components.EmptyState
 import dev.ronellsalunke.modellm.ui.components.ErrorState
 import dev.ronellsalunke.modellm.ui.components.Fact
 import dev.ronellsalunke.modellm.ui.components.FactGrid
-import dev.ronellsalunke.modellm.ui.components.HomeTopAppBar
 import dev.ronellsalunke.modellm.ui.components.LabLogo
 import dev.ronellsalunke.modellm.ui.components.MinGridCellWidth
 import dev.ronellsalunke.modellm.ui.components.NoDataState
 import dev.ronellsalunke.modellm.ui.components.NoNetworkState
 import dev.ronellsalunke.modellm.ui.components.SearchEmptyConfig
-import dev.ronellsalunke.modellm.ui.components.SearchField
 import dev.ronellsalunke.modellm.ui.components.SectionHeader
 import dev.ronellsalunke.modellm.ui.components.ShareIconButton
 import dev.ronellsalunke.modellm.ui.components.SyncBanner
@@ -59,7 +53,6 @@ import dev.ronellsalunke.modellm.ui.components.catalogShortcuts
 import dev.ronellsalunke.modellm.ui.components.navigationAreaBottomPadding
 import dev.ronellsalunke.modellm.ui.components.safeDrawingBottomPadding
 import dev.ronellsalunke.modellm.ui.components.safeDrawingHorizontalPadding
-import dev.ronellsalunke.modellm.ui.components.tabScreenPadding
 import dev.ronellsalunke.modellm.ui.theme.AppPalette
 import dev.ronellsalunke.modellm.ui.theme.Dimens
 import dev.ronellsalunke.modellm.ui.theme.LocalAppPalette
@@ -74,32 +67,20 @@ import org.koin.core.parameter.parametersOf
 @Composable
 fun LabsScreen(
     onLabClick: (String) -> Unit,
+    onOpenSearch: () -> Unit = {},
     gridState: LazyGridState = rememberLazyGridState(),
     viewModel: LabsViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var query by rememberSaveable { mutableStateOf("") }
-    val searchFocusRequester = remember { FocusRequester() }
     Column(
-        Modifier.tabScreenPadding()
+        Modifier.fillMaxSize()
             .background(LocalAppPalette.current.background)
-            .catalogShortcuts(searchFocusRequester, viewModel::refresh),
+            .catalogShortcuts(onOpenSearch, viewModel::refresh),
     ) {
-        HomeTopAppBar(title = "Labs")
-        CatalogDivider()
-        SearchField(
-            query,
-            { query = it },
-            "Search labs",
-            Modifier.fillMaxWidth().padding(Dimens.sm),
-            focusRequester = searchFocusRequester,
-        )
         SyncBanner(state.lastSyncedAt, state.syncState, viewModel::refresh)
         LabsListContent(
             screenState = state.screenState,
             isRefreshing = state.syncState is SyncState.Running && state.lastSyncedAt != null,
-            query = query,
-            onClearQuery = { query = "" },
             onRefresh = viewModel::refresh,
             onLabClick = onLabClick,
             gridState = gridState,
@@ -112,8 +93,6 @@ fun LabsScreen(
 private fun LabsListContent(
     screenState: CatalogScreenState<List<Lab>>,
     isRefreshing: Boolean,
-    query: String,
-    onClearQuery: () -> Unit,
     onRefresh: () -> Unit,
     onLabClick: (String) -> Unit,
     gridState: LazyGridState,
@@ -123,25 +102,19 @@ private fun LabsListContent(
     val titleStyle = MaterialTheme.typography.titleSmall
     val onSurface = MaterialTheme.colorScheme.onSurface
     val logoColorFilter = remember(onSurface) { ColorFilter.tint(onSurface) }
-    val loadedLabs = (screenState as? CatalogScreenState.Loaded)?.data
-    val filteredLabs =
-        remember(loadedLabs, query) {
-            val all = loadedLabs.orEmpty()
-            if (query.isBlank()) all
-            else all.filter { it.name.contains(query, true) || it.id.contains(query, true) }
-        }
+    val labs = (screenState as? CatalogScreenState.Loaded)?.data.orEmpty()
 
     CatalogPullToRefreshGrid(
         screenState = screenState,
-        displayedItems = filteredLabs,
+        displayedItems = labs,
         isRefreshing = isRefreshing,
-        searchEmpty = SearchEmptyConfig("No labs match", "Clear search", onClearQuery),
+        searchEmpty = SearchEmptyConfig("No labs match", "Refresh", onRefresh),
         onRefresh = onRefresh,
         modifier = modifier,
         gridState = gridState,
         showShimmerTrailingValue = true,
-    ) { labs ->
-        items(labs, key = { it.id }, contentType = { "lab" }) { lab ->
+    ) { items ->
+        items(items, key = { it.id }, contentType = { "lab" }) { lab ->
             LabRow(
                 lab = lab,
                 onLabClick = onLabClick,
@@ -155,7 +128,7 @@ private fun LabsListContent(
 }
 
 @Composable
-private fun LabRow(
+internal fun LabRow(
     lab: Lab,
     onLabClick: (String) -> Unit,
     palette: AppPalette = LocalAppPalette.current,

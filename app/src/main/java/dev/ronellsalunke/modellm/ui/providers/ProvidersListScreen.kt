@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -15,13 +16,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.text.TextStyle
@@ -33,13 +30,10 @@ import dev.ronellsalunke.modellm.ui.components.CatalogDivider
 import dev.ronellsalunke.modellm.ui.components.CatalogPullToRefreshGrid
 import dev.ronellsalunke.modellm.ui.components.CatalogRowMinHeight
 import dev.ronellsalunke.modellm.ui.components.CatalogScreenState
-import dev.ronellsalunke.modellm.ui.components.HomeTopAppBar
 import dev.ronellsalunke.modellm.ui.components.ProviderLogo
 import dev.ronellsalunke.modellm.ui.components.SearchEmptyConfig
-import dev.ronellsalunke.modellm.ui.components.SearchField
 import dev.ronellsalunke.modellm.ui.components.SyncBanner
 import dev.ronellsalunke.modellm.ui.components.catalogShortcuts
-import dev.ronellsalunke.modellm.ui.components.tabScreenPadding
 import dev.ronellsalunke.modellm.ui.theme.AppPalette
 import dev.ronellsalunke.modellm.ui.theme.Dimens
 import dev.ronellsalunke.modellm.ui.theme.LocalAppPalette
@@ -50,32 +44,20 @@ import org.koin.androidx.compose.koinViewModel
 @Composable
 fun ProvidersListScreen(
     onProviderClick: (String) -> Unit,
+    onOpenSearch: () -> Unit = {},
     gridState: LazyGridState = rememberLazyGridState(),
     viewModel: ProvidersViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var query by rememberSaveable { mutableStateOf("") }
-    val searchFocusRequester = remember { FocusRequester() }
     Column(
-        Modifier.tabScreenPadding()
+        Modifier.fillMaxSize()
             .background(LocalAppPalette.current.background)
-            .catalogShortcuts(searchFocusRequester, viewModel::refresh),
+            .catalogShortcuts(onOpenSearch, viewModel::refresh),
     ) {
-        HomeTopAppBar(title = "Providers")
-        CatalogDivider()
-        SearchField(
-            query,
-            { query = it },
-            "Search providers",
-            Modifier.fillMaxWidth().padding(Dimens.sm),
-            focusRequester = searchFocusRequester,
-        )
         SyncBanner(state.lastSyncedAt, state.syncState, viewModel::refresh)
         ProvidersListContent(
             screenState = state.screenState,
             isRefreshing = state.syncState is SyncState.Running && state.lastSyncedAt != null,
-            query = query,
-            onClearQuery = { query = "" },
             onRefresh = viewModel::refresh,
             onProviderClick = onProviderClick,
             gridState = gridState,
@@ -88,8 +70,6 @@ fun ProvidersListScreen(
 private fun ProvidersListContent(
     screenState: CatalogScreenState<List<Provider>>,
     isRefreshing: Boolean,
-    query: String,
-    onClearQuery: () -> Unit,
     onRefresh: () -> Unit,
     onProviderClick: (String) -> Unit,
     gridState: LazyGridState,
@@ -99,25 +79,19 @@ private fun ProvidersListContent(
     val titleStyle = MaterialTheme.typography.titleSmall
     val onSurface = MaterialTheme.colorScheme.onSurface
     val logoColorFilter = remember(onSurface) { ColorFilter.tint(onSurface) }
-    val loadedProviders = (screenState as? CatalogScreenState.Loaded)?.data
-    val filteredProviders =
-        remember(loadedProviders, query) {
-            val all = loadedProviders.orEmpty()
-            if (query.isEmpty()) all
-            else all.filter { it.name.contains(query, true) || it.id.contains(query, true) }
-        }
+    val providers = (screenState as? CatalogScreenState.Loaded)?.data.orEmpty()
 
     CatalogPullToRefreshGrid(
         screenState = screenState,
-        displayedItems = filteredProviders,
+        displayedItems = providers,
         isRefreshing = isRefreshing,
-        searchEmpty = SearchEmptyConfig("No providers match", "Clear search", onClearQuery),
+        searchEmpty = SearchEmptyConfig("No providers match", "Refresh", onRefresh),
         onRefresh = onRefresh,
         modifier = modifier,
         gridState = gridState,
         showShimmerTrailingValue = true,
-    ) { providers ->
-        items(providers, key = { it.id }, contentType = { "provider" }) { provider ->
+    ) { items ->
+        items(items, key = { it.id }, contentType = { "provider" }) { provider ->
             ProviderRow(
                 provider = provider,
                 palette = palette,
@@ -131,7 +105,7 @@ private fun ProvidersListContent(
 }
 
 @Composable
-private fun ProviderRow(
+internal fun ProviderRow(
     provider: Provider,
     onProviderClick: (String) -> Unit,
     palette: AppPalette = LocalAppPalette.current,
