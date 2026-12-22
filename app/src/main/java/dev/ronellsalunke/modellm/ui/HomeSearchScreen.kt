@@ -1,11 +1,7 @@
 package dev.ronellsalunke.modellm.ui
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +22,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -43,44 +38,31 @@ import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
-import androidx.navigationevent.NavigationEvent
-import androidx.navigationevent.NavigationEventInfo
-import androidx.navigationevent.NavigationEventTransitionState
-import androidx.navigationevent.compose.NavigationBackHandler
-import androidx.navigationevent.compose.NavigationEventState
-import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.ronellsalunke.modellm.data.model.CanonicalModel
 import dev.ronellsalunke.modellm.data.model.Lab
 import dev.ronellsalunke.modellm.data.model.Provider
 import dev.ronellsalunke.modellm.ui.components.CanonicalModelRow
 import dev.ronellsalunke.modellm.ui.components.CatalogDivider
 import dev.ronellsalunke.modellm.ui.components.EmptyState
-import dev.ronellsalunke.modellm.ui.components.LocalCatalogShortcuts
 import dev.ronellsalunke.modellm.ui.components.dismissSearchOnEscape
 import dev.ronellsalunke.modellm.ui.components.navigationBarBottomPadding
 import dev.ronellsalunke.modellm.ui.components.tabScreenPadding
 import dev.ronellsalunke.modellm.ui.labs.LabRow
-import dev.ronellsalunke.modellm.ui.navigation.AppNavigator
 import dev.ronellsalunke.modellm.ui.navigation.CanonicalModelDetailRoute
 import dev.ronellsalunke.modellm.ui.navigation.LabDetailRoute
 import dev.ronellsalunke.modellm.ui.navigation.ProviderDetailRoute
@@ -93,92 +75,57 @@ import org.koin.androidx.compose.koinViewModel
 private val RecentRowMinHeight = 48.dp
 private val RecentIconSize = 20.dp
 private val RecentRemoveIconSize = 18.dp
-private val SearchBackSwipeMaxShift = 24.dp
-private val SearchBackSwipeCornerRadius = 28.dp
-private const val SearchBackSwipeMinScale = 0.9f
-private const val SearchSlideDivisor = 24
 
 @Composable
-internal fun HomeSearchOverlay(
-    visible: Boolean,
+internal fun HomeSearchScreen(
     activeTab: CatalogTab,
-    onDismiss: () -> Unit,
-    navigator: AppNavigator,
-    modifier: Modifier = Modifier,
+    onBack: () -> Unit,
+    onSelectResult: (NavKey) -> Unit,
     viewModel: HomeSearchViewModel = koinViewModel(),
-) {
-    val motionScheme = MaterialTheme.motionScheme
-    AnimatedVisibility(
-        visible = visible,
-        modifier = modifier,
-        enter =
-            fadeIn(motionScheme.defaultEffectsSpec()) +
-                slideInVertically(motionScheme.fastSpatialSpec()) { -it / SearchSlideDivisor },
-        exit =
-            fadeOut(motionScheme.fastEffectsSpec()) +
-                slideOutVertically(motionScheme.fastSpatialSpec()) { -it / SearchSlideDivisor },
-    ) {
-        HomeSearchContent(
-            visible = visible,
-            activeTab = activeTab,
-            onDismiss = onDismiss,
-            navigator = navigator,
-            viewModel = viewModel,
-        )
-    }
-}
-
-@Composable
-private fun HomeSearchContent(
-    visible: Boolean,
-    activeTab: CatalogTab,
-    onDismiss: () -> Unit,
-    navigator: AppNavigator,
-    viewModel: HomeSearchViewModel,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val textFieldState = rememberTextFieldState()
     val inputFocusRequester = remember { FocusRequester() }
+    val surfaceFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
-    val shortcuts = LocalCatalogShortcuts.current
     val palette = LocalAppPalette.current
-    val trimmedQuery = textFieldState.text.toString().trim()
+    val queryText = textFieldState.text.toString()
+    val trimmedQuery = queryText.trim()
 
-    val backEventState = rememberNavigationEventState(NavigationEventInfo.None)
-    val backSwipeState = remember { SearchBackSwipeState() }
-    SearchOverlayEffects(visible, textFieldState, inputFocusRequester, viewModel, backSwipeState)
+    LaunchedEffect(queryText) { viewModel.setQuery(queryText) }
+    LaunchedEffect(Unit) {
+        if (textFieldState.text.isEmpty()) {
+            inputFocusRequester.requestFocus()
+        } else {
+            surfaceFocusRequester.requestFocus()
+        }
+    }
 
     val closeSearch: () -> Unit = {
         keyboardController?.hide()
-        onDismiss()
-        shortcuts?.screenFocus?.requestFocus()
+        onBack()
     }
-    val onSelectResult: (NavKey) -> Unit = { route ->
+    val handleSelectResult: (NavKey) -> Unit = { route ->
         if (trimmedQuery.isNotEmpty()) viewModel.saveSearch(trimmedQuery)
-        closeSearch()
-        navigator.navigate(route)
+        keyboardController?.hide()
+        onSelectResult(route)
     }
-
-    NavigationBackHandler(
-        state = backEventState,
-        isBackEnabled = visible,
-        onBackCancelled = backSwipeState::reset,
-        onBackCompleted = {
-            backSwipeState.onBackCompleted(backEventState.transitionState)
-            closeSearch()
-        },
-    )
 
     val topInsets =
         WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top)
-    val surfaceModifier =
-        Modifier.fillMaxSize()
-            .searchBackSwipe(backEventState, backSwipeState)
-            .dismissSearchOnEscape(closeSearch)
-    Surface(modifier = surfaceModifier, color = palette.background) {
+    Surface(
+        modifier =
+            Modifier.fillMaxSize()
+                .focusRequester(surfaceFocusRequester)
+                .dismissSearchOnEscape(closeSearch)
+                .focusable(),
+        color = palette.background,
+    ) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(topInsets).tabScreenPadding()) {
             HomeSearchInputField(
-                textFieldState, activeTab.searchPlaceholder, inputFocusRequester,
+                textFieldState = textFieldState,
+                placeholder = activeTab.searchPlaceholder,
+                focusRequester = inputFocusRequester,
                 onSearch = { it.trim().takeIf(String::isNotEmpty)?.let(viewModel::saveSearch) },
                 onBack = closeSearch,
             )
@@ -192,98 +139,11 @@ private fun HomeSearchContent(
                     viewModel.saveSearch(it)
                 },
                 onRemoveRecent = viewModel::removeRecentSearch,
-                onSelectResult = onSelectResult,
+                onSelectResult = handleSelectResult,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
         }
     }
-}
-
-private class SearchBackSwipeState {
-    var lastProgress: Float = 0f
-        private set
-    var lastSwipeEdge: Int = NavigationEvent.EDGE_NONE
-        private set
-    var exitingFromBack: Boolean by mutableStateOf(false)
-        private set
-
-    fun recordProgress(event: NavigationEvent) {
-        lastProgress = event.progress
-        lastSwipeEdge = event.swipeEdge
-    }
-
-    fun onBackCompleted(transitionState: NavigationEventTransitionState) {
-        (transitionState as? NavigationEventTransitionState.InProgress)
-            ?.latestEvent
-            ?.let(::recordProgress)
-        exitingFromBack = true
-    }
-
-    fun reset() {
-        lastProgress = 0f
-        lastSwipeEdge = NavigationEvent.EDGE_NONE
-        exitingFromBack = false
-    }
-}
-
-private fun Modifier.searchBackSwipe(
-    backEventState: NavigationEventState<out NavigationEventInfo>,
-    swipeState: SearchBackSwipeState,
-): Modifier = graphicsLayer {
-    val inProgressEvent =
-        (backEventState.transitionState as? NavigationEventTransitionState.InProgress)?.latestEvent
-    if (inProgressEvent != null) {
-        swipeState.recordProgress(inProgressEvent)
-    }
-    val progress =
-        when {
-            inProgressEvent != null -> inProgressEvent.progress
-            swipeState.exitingFromBack -> swipeState.lastProgress
-            else -> 0f
-        }
-    val swipeEdge =
-        when {
-            inProgressEvent != null -> inProgressEvent.swipeEdge
-            swipeState.exitingFromBack -> swipeState.lastSwipeEdge
-            else -> NavigationEvent.EDGE_NONE
-        }
-    val scale = 1f - progress * (1f - SearchBackSwipeMinScale)
-    val direction = if (swipeEdge == NavigationEvent.EDGE_RIGHT) -1f else 1f
-    scaleX = scale
-    scaleY = scale
-    translationX = direction * progress * SearchBackSwipeMaxShift.toPx()
-    shape =
-        if (progress > 0f) {
-            RoundedCornerShape(SearchBackSwipeCornerRadius * progress)
-        } else {
-            RectangleShape
-        }
-    clip = progress > 0f
-}
-
-@Composable
-private fun SearchOverlayEffects(
-    visible: Boolean,
-    textFieldState: TextFieldState,
-    focusRequester: FocusRequester,
-    viewModel: HomeSearchViewModel,
-    backSwipeState: SearchBackSwipeState,
-) {
-    val queryText = textFieldState.text.toString()
-    var wasVisible by remember { mutableStateOf(visible) }
-    LaunchedEffect(queryText) { viewModel.setQuery(queryText) }
-    LaunchedEffect(visible) {
-        if (visible) {
-            backSwipeState.reset()
-            if (!wasVisible) {
-                textFieldState.clearText()
-                viewModel.setQuery("")
-            }
-            focusRequester.requestFocus()
-        }
-        wasVisible = visible
-    }
-    DisposableEffect(Unit) { onDispose { viewModel.setQuery("") } }
 }
 
 @Composable

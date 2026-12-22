@@ -47,6 +47,7 @@ import dev.ronellsalunke.modellm.ui.navigation.AppNavigator
 import dev.ronellsalunke.modellm.ui.navigation.CanonicalModelDetailRoute
 import dev.ronellsalunke.modellm.ui.navigation.LabDetailRoute
 import dev.ronellsalunke.modellm.ui.navigation.ProviderDetailRoute
+import dev.ronellsalunke.modellm.ui.navigation.SearchRoute
 import dev.ronellsalunke.modellm.ui.navigation.SettingsRoute
 import dev.ronellsalunke.modellm.ui.providers.ProvidersListScreen
 import dev.ronellsalunke.modellm.ui.theme.Dimens
@@ -60,7 +61,6 @@ internal fun HomeTabsScreen(
     navigator: AppNavigator,
     swipeEnabled: Boolean,
     scrollBehavior: FloatingToolbarScrollBehavior,
-    onOpenSearch: () -> Unit,
     modelsViewModel: ModelsViewModel = koinViewModel(),
 ) {
     val modelsState by modelsViewModel.uiState.collectAsStateWithLifecycle()
@@ -70,6 +70,7 @@ internal fun HomeTabsScreen(
         }
     var showFilterSheet by rememberSaveable { mutableStateOf(false) }
     val activeTab = CatalogTab.entries[pagerState.targetPage]
+    val openSearch: () -> Unit = { navigator.navigate(SearchRoute(pagerState.targetPage)) }
     val nestedScrollModifier = if (swipeEnabled) Modifier.nestedScroll(scrollBehavior) else Modifier
 
     Column(
@@ -80,7 +81,7 @@ internal fun HomeTabsScreen(
         HomeTopBar(
             showFilters = activeTab == CatalogTab.Models,
             activeFiltersCount = activeFiltersCount,
-            onOpenSearch = onOpenSearch,
+            onOpenSearch = openSearch,
             onOpenFilters = { showFilterSheet = true },
             onSettings = { navigator.navigate(SettingsRoute) },
         )
@@ -99,7 +100,7 @@ internal fun HomeTabsScreen(
                     page = page,
                     navigator = navigator,
                     gridState = tabGridStates[page],
-                    onOpenSearch = onOpenSearch,
+                    onOpenSearch = openSearch,
                     modelsViewModel = modelsViewModel,
                 )
             }

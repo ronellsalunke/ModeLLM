@@ -6,6 +6,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object TabsRoute : NavKey
 
+@Serializable data class SearchRoute(val tabIndex: Int = 0) : NavKey
+
 @Serializable data object SettingsRoute : NavKey
 
 @Serializable data object LicensesRoute : NavKey
