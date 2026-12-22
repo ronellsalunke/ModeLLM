@@ -10,10 +10,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Science
-import androidx.compose.material.icons.filled.SmartToy
-import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.FloatingToolbarScrollBehavior
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -63,6 +59,7 @@ import androidx.navigationevent.NavigationEventTransitionState
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.NavigationEventState
 import androidx.navigationevent.compose.rememberNavigationEventState
+import dev.ronellsalunke.modellm.R
 import dev.ronellsalunke.modellm.ui.components.CatalogShortcutState
 import dev.ronellsalunke.modellm.ui.components.FloatingTabBar
 import dev.ronellsalunke.modellm.ui.components.FloatingTabBarClearance
@@ -104,9 +101,9 @@ private enum class CatalogTab(
     val item: FloatingTabItem,
     val placeholder: String,
 ) {
-    Models(FloatingTabItem("Models", Icons.Default.SmartToy), "Select a model"),
-    Providers(FloatingTabItem("Providers", Icons.Default.Storage), "Select a provider"),
-    Labs(FloatingTabItem("Labs", Icons.Default.Science), "Select a lab"),
+    Models(FloatingTabItem("Models", R.drawable.ic_tab_models), "Select a model"),
+    Providers(FloatingTabItem("Providers", R.drawable.ic_tab_providers), "Select a provider"),
+    Labs(FloatingTabItem("Labs", R.drawable.ic_tab_labs), "Select a lab"),
 }
 
 private val TabItems = CatalogTab.entries.map(CatalogTab::item)

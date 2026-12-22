@@ -1,5 +1,6 @@
 package dev.ronellsalunke.modellm.ui.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColor
 import androidx.compose.animation.core.AnimationState
@@ -77,11 +78,10 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -109,7 +109,7 @@ private const val IconInitialScale = 0.8f
 private const val PressedTabScale = 0.96f
 private const val RestoreInterruptThresholdPx = 0.5f
 
-data class FloatingTabItem(val label: String, val icon: ImageVector)
+data class FloatingTabItem(val label: String, @param:DrawableRes val iconRes: Int)
 
 /**
  * Creates a bottom-exiting [FloatingToolbarScrollBehavior] for [FloatingTabBar] that resets when
@@ -356,7 +356,7 @@ private fun FloatingTab(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             FloatingTabIcon(
-                icon = item.icon,
+                iconRes = item.iconRes,
                 selectedTransition = selectedTransition,
                 tintProvider = { contentColor.value },
             )
@@ -373,7 +373,7 @@ private fun FloatingTab(
 
 @Composable
 private fun FloatingTabIcon(
-    icon: ImageVector,
+    @DrawableRes iconRes: Int,
     selectedTransition: Transition<Boolean>,
     tintProvider: () -> Color,
 ) {
@@ -399,7 +399,7 @@ private fun FloatingTabIcon(
                 ),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            val painter = rememberVectorPainter(icon)
+            val painter = painterResource(iconRes)
             Box(
                 Modifier.size(ToggleButtonDefaults.IconSize).drawBehind {
                     with(painter) { draw(size, colorFilter = ColorFilter.tint(tintProvider())) }
@@ -485,7 +485,7 @@ fun FloatingTabRail(
                                 this.selected = selected
                             },
                         ) {
-                            Icon(item.icon, contentDescription = item.label)
+                            Icon(painterResource(item.iconRes), contentDescription = item.label)
                         }
                     }
                 }
