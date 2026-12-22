@@ -25,8 +25,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
@@ -91,6 +94,7 @@ import kotlinx.coroutines.launch
 
 private val BackSwipeMaxShift = 24.dp
 private const val BackSwipeMinScale = 0.92f
+private const val SearchOverlayZIndex = 2f
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
@@ -174,11 +178,6 @@ private fun AppShell(
         directive = directive,
         shortcuts = shortcuts,
         onSelectTab = onSelectTab,
-        modifier =
-            Modifier.fillMaxSize()
-                .focusRequester(shortcuts.screenFocus)
-                .onPreviewKeyEvent { event -> event.tabShortcut(shortcuts, onSelectTab) }
-                .focusable(),
     )
 }
 
@@ -197,22 +196,20 @@ private fun AppShellBody(
     val backStackSize = backStack.size
     val settledPage = pagerState.settledPage
     val targetPage = pagerState.targetPage
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    val onOpenSearch = remember { { searchOpen = true } }
     // Compact detail screens stay full screen, so the bar would cover their content.
     val showBottomBar = !useRail && backStackSize == 1
     // A detail opened from another detail keeps its back button so the parent stays reachable.
     val showsDetailPane = directive.maxHorizontalPartitions >= 2 && backStackSize <= 2
     val activeGridState = tabGridStates[settledPage]
-    val canScrollActiveTab by
-        remember(activeGridState) {
-            computedStateOf {
-                activeGridState.canScrollForward || activeGridState.canScrollBackward
-            }
-        }
-    val bottomBarScrollBehavior =
-        rememberFloatingTabBarScrollBehavior(
-            visible = showBottomBar,
-            restoreKey = packInts(settledPage, if (canScrollActiveTab) 1 else 0),
-        )
+    val canScrollActiveTab by remember(activeGridState) {
+        computedStateOf { activeGridState.canScrollForward || activeGridState.canScrollBackward }
+    }
+    val bottomBarScrollBehavior = rememberFloatingTabBarScrollBehavior(
+        visible = showBottomBar,
+        restoreKey = packInts(settledPage, if (canScrollActiveTab) 1 else 0),
+    )
     CompositionLocalProvider(
         LocalCatalogShortcuts provides shortcuts,
         LocalNavigationAreaBottomPadding provides
@@ -220,39 +217,40 @@ private fun AppShellBody(
         LocalDetailShowsBackButton provides showsDetailPane.not(),
         LocalWideLayout provides useRail,
     ) {
-        Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-            if (useRail) {
-                FloatingTabRail(
-                    items = TabItems,
-                    selectedIndex = targetPage,
-                    onSelect = onSelectTab,
-                    modifier = Modifier.fillMaxHeight(),
-                )
+        Box(modifier.fillMaxSize().shellShortcuts(shortcuts, !searchOpen, onSelectTab)) {
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                if (useRail) {
+                    FloatingTabRail(
+                        TabItems, targetPage, onSelectTab, Modifier.fillMaxHeight(),
+                    )
+                }
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    AppNavDisplay(
+                        backStack, navigator, pagerState, tabGridStates,
+                        // The rail is one tap away, and swiping a narrow list pane would
+                        // change the tab under an open detail.
+                        swipeEnabled = !useRail, directive, bottomBarScrollBehavior, onOpenSearch,
+                    )
+                    FloatingTabBar(
+                        items = TabItems,
+                        selectedIndex = targetPage,
+                        onSelect = onSelectTab,
+                        visible = showBottomBar,
+                        pagePosition = {
+                            pagerState.currentPage + pagerState.currentPageOffsetFraction
+                        },
+                        scrollBehavior = bottomBarScrollBehavior,
+                        modifier = Modifier.align(Alignment.BottomCenter).zIndex(1f),
+                    )
+                }
             }
-            Box(Modifier.weight(1f).fillMaxHeight()) {
-                AppNavDisplay(
-                    backStack = backStack,
-                    navigator = navigator,
-                    pagerState = pagerState,
-                    tabGridStates = tabGridStates,
-                    // The rail is one tap away, and swiping a narrow list pane would
-                    // change the tab under an open detail.
-                    swipeEnabled = !useRail,
-                    directive = directive,
-                    bottomBarScrollBehavior = bottomBarScrollBehavior,
-                )
-                FloatingTabBar(
-                    items = TabItems,
-                    selectedIndex = targetPage,
-                    onSelect = onSelectTab,
-                    visible = showBottomBar,
-                    pagePosition = {
-                        pagerState.currentPage + pagerState.currentPageOffsetFraction
-                    },
-                    scrollBehavior = bottomBarScrollBehavior,
-                    modifier = Modifier.align(Alignment.BottomCenter).zIndex(1f),
-                )
-            }
+            HomeSearchOverlay(
+                visible = searchOpen,
+                activeTab = CatalogTab.entries[targetPage],
+                onDismiss = { searchOpen = false },
+                navigator = navigator,
+                modifier = Modifier.fillMaxSize().zIndex(SearchOverlayZIndex),
+            )
         }
     }
 }
@@ -267,6 +265,7 @@ private fun AppNavDisplay(
     swipeEnabled: Boolean,
     directive: PaneScaffoldDirective,
     bottomBarScrollBehavior: FloatingToolbarScrollBehavior,
+    onOpenSearch: () -> Unit,
 ) {
     val listDetailStrategy = rememberListDetailSceneStrategy<NavKey>(
         directive = directive,
@@ -291,16 +290,14 @@ private fun AppNavDisplay(
         remember(saveableStateDecorator, viewModelStoreDecorator) {
             listOf(saveableStateDecorator, viewModelStoreDecorator)
         }
-    val entries: (NavKey) -> NavEntry<NavKey> =
-        remember(navigator, pagerState, tabGridStates, swipeEnabled, bottomBarScrollBehavior) {
-            appEntries(
-                navigator = navigator,
-                pagerState = pagerState,
-                tabGridStates = tabGridStates,
-                swipeEnabled = swipeEnabled,
-                bottomBarScrollBehavior = bottomBarScrollBehavior,
-            )
-        }
+    val entries: (NavKey) -> NavEntry<NavKey> = remember(
+        navigator, pagerState, tabGridStates, swipeEnabled, bottomBarScrollBehavior, onOpenSearch,
+    ) {
+        appEntries(
+            navigator, pagerState, tabGridStates, swipeEnabled, bottomBarScrollBehavior,
+            onOpenSearch,
+        )
+    }
     val decoratedEntries = rememberDecoratedNavEntries(
         backStack = backStack,
         entryDecorators = entryDecorators,
@@ -350,6 +347,7 @@ private fun appEntries(
     tabGridStates: List<LazyGridState>,
     swipeEnabled: Boolean,
     bottomBarScrollBehavior: FloatingToolbarScrollBehavior,
+    onOpenSearch: () -> Unit,
 ) = entryProvider {
     entry(
         key = TabsRoute,
@@ -361,7 +359,10 @@ private fun appEntries(
             },
         ),
     ) {
-        HomeTabsScreen(pagerState, tabGridStates, navigator, swipeEnabled, bottomBarScrollBehavior)
+        HomeTabsScreen(
+            pagerState, tabGridStates, navigator, swipeEnabled,
+            bottomBarScrollBehavior, onOpenSearch,
+        )
     }
     entry<SettingsRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
         SettingsScreen(
@@ -421,6 +422,15 @@ private fun tabWebUri(page: Int): String =
         CatalogTab.Providers -> ModelsDevLinks.providers()
         CatalogTab.Labs -> ModelsDevLinks.labs()
     }
+
+private fun Modifier.shellShortcuts(
+    shortcuts: CatalogShortcutState,
+    enabled: Boolean,
+    onSelectTab: (Int) -> Unit,
+): Modifier =
+    focusRequester(shortcuts.screenFocus)
+        .onPreviewKeyEvent { event -> enabled && event.tabShortcut(shortcuts, onSelectTab) }
+        .focusable()
 
 /** Switches tabs with Ctrl+1, Ctrl+2, and Ctrl+3; forwards other Ctrl shortcuts. */
 private fun KeyEvent.tabShortcut(

@@ -16,18 +16,15 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingToolbarScrollBehavior
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,10 +51,8 @@ import dev.ronellsalunke.modellm.ui.navigation.SettingsRoute
 import dev.ronellsalunke.modellm.ui.providers.ProvidersListScreen
 import dev.ronellsalunke.modellm.ui.theme.Dimens
 import dev.ronellsalunke.modellm.ui.theme.LocalAppPalette
-import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun HomeTabsScreen(
     pagerState: PagerState,
@@ -65,6 +60,7 @@ internal fun HomeTabsScreen(
     navigator: AppNavigator,
     swipeEnabled: Boolean,
     scrollBehavior: FloatingToolbarScrollBehavior,
+    onOpenSearch: () -> Unit,
     modelsViewModel: ModelsViewModel = koinViewModel(),
 ) {
     val modelsState by modelsViewModel.uiState.collectAsStateWithLifecycle()
@@ -73,9 +69,6 @@ internal fun HomeTabsScreen(
             modelsState.filters.activeFilters(modelsState.providers, modelsState.labs).size
         }
     var showFilterSheet by rememberSaveable { mutableStateOf(false) }
-    val searchBarState = rememberSearchBarState()
-    val scope = rememberCoroutineScope()
-    val openSearch: () -> Unit = { scope.launch { searchBarState.animateToExpanded() } }
     val activeTab = CatalogTab.entries[pagerState.targetPage]
     val nestedScrollModifier = if (swipeEnabled) Modifier.nestedScroll(scrollBehavior) else Modifier
 
@@ -87,7 +80,7 @@ internal fun HomeTabsScreen(
         HomeTopBar(
             showFilters = activeTab == CatalogTab.Models,
             activeFiltersCount = activeFiltersCount,
-            onOpenSearch = openSearch,
+            onOpenSearch = onOpenSearch,
             onOpenFilters = { showFilterSheet = true },
             onSettings = { navigator.navigate(SettingsRoute) },
         )
@@ -106,18 +99,12 @@ internal fun HomeTabsScreen(
                     page = page,
                     navigator = navigator,
                     gridState = tabGridStates[page],
-                    onOpenSearch = openSearch,
+                    onOpenSearch = onOpenSearch,
                     modelsViewModel = modelsViewModel,
                 )
             }
         }
     }
-
-    HomeSearchOverlay(
-        activeTab = activeTab,
-        searchBarState = searchBarState,
-        navigator = navigator,
-    )
 
     if (showFilterSheet) {
         ModelFiltersSheet(
