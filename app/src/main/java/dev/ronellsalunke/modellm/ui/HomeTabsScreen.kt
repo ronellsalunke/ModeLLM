@@ -132,41 +132,50 @@ private fun HomeFilterSheet(
     onUpdateFilters: ((ModelFilters) -> ModelFilters) -> Unit,
     onClearFilters: () -> Unit,
 ) {
-    var pendingResetScroll by remember { mutableStateOf(false) }
-    var resetScrollTrigger by remember { mutableIntStateOf(0) }
-    LaunchedEffect(
-        resetScrollTrigger,
-        modelsState.filters,
-        modelsState.appliedFilters,
-        modelsState.screenState,
-    ) {
-        if (!pendingResetScroll) return@LaunchedEffect
-        val loaded = modelsState.screenState as? CatalogScreenState.Loaded ?: return@LaunchedEffect
-        if (
-            modelsState.filters == ModelFilters() &&
-            modelsState.appliedFilters == ModelFilters() &&
-            loaded.data.isNotEmpty()
-        ) {
-            pendingResetScroll = false
-            modelsGridState.scrollToTop()
+    var lastRequestedFilters by remember { mutableStateOf(modelsState.filters) }
+    var lastAppliedFilters by remember { mutableStateOf(modelsState.appliedFilters) }
+    var pendingScroll by remember { mutableStateOf(false) }
+    var scrollTrigger by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(modelsState.filters, modelsState.appliedFilters, scrollTrigger) {
+        if (modelsState.filters != lastRequestedFilters) {
+            lastRequestedFilters = modelsState.filters
+            pendingScroll = true
+        }
+        val applied = modelsState.appliedFilters ?: return@LaunchedEffect
+        val previousApplied = lastAppliedFilters
+        lastAppliedFilters = applied
+        if (previousApplied != null && previousApplied != applied) {
+            pendingScroll = true
+        }
+        if (pendingScroll && applied == modelsState.filters) {
+            pendingScroll = false
+            if (modelsState.hasLoadedModels()) {
+                modelsGridState.scrollToTop()
+            }
         }
     }
+
     if (visible) {
         ModelFiltersSheet(
             filters = modelsState.filters,
             onDismiss = onDismiss,
             onUpdateFilters = { transform ->
-                pendingResetScroll = false
                 onUpdateFilters(transform)
+                pendingScroll = true
+                scrollTrigger++
             },
             onReset = {
                 onClearFilters()
-                pendingResetScroll = true
-                resetScrollTrigger++
+                pendingScroll = true
+                scrollTrigger++
             },
         )
     }
 }
+
+private fun ModelsUiState.hasLoadedModels(): Boolean =
+    (screenState as? CatalogScreenState.Loaded)?.data?.isNotEmpty() == true
 
 @Composable
 private fun HomeTopBar(
