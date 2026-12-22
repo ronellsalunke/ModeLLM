@@ -25,7 +25,7 @@ if (keystorePropertiesFile.exists()) {
     }
 }
 
-val appVersionName = "1.1.0" // x-release-please-version
+val appVersionName = "1.2.0" // x-release-please-version
 val appVersionCode = appVersionName.split('.').let { parts ->
     require(parts.size == 3) { "Expected MAJOR.MINOR.PATCH versionName, got: $appVersionName" }
     val (major, minor, patch) = parts.map(String::toInt)
