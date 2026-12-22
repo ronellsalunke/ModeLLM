@@ -35,7 +35,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,11 +49,7 @@ import dev.ronellsalunke.modellm.data.repository.SyncState
 import dev.ronellsalunke.modellm.ui.theme.Dimens
 import dev.ronellsalunke.modellm.ui.theme.LocalAppPalette
 import dev.ronellsalunke.modellm.ui.theme.ModeLLMTheme
-import dev.ronellsalunke.modellm.ui.util.relativeTime
-import kotlinx.coroutines.delay
-import kotlin.time.Duration.Companion.milliseconds
 
-private const val RelativeTimeTickMillis = 60_000L
 private val ActionIconSize = 18.dp
 private const val PreviewSyncedOffsetMillis = 8 * 60 * 1000L
 private const val PreviewHttpNotFound = 404
@@ -64,19 +59,6 @@ data class SearchEmptyConfig(
     val actionLabel: String,
     val onClear: () -> Unit,
 )
-
-@Composable
-fun rememberRelativeTime(timestamp: Long?): String {
-    if (timestamp == null) return "Never"
-    val now by
-        produceState(System.currentTimeMillis(), timestamp) {
-            while (true) {
-                delay(RelativeTimeTickMillis.milliseconds)
-                value = System.currentTimeMillis()
-            }
-        }
-    return relativeTime(timestamp, now)
-}
 
 /**
  * Displays a non-blocking API refresh error when a local catalog snapshot exists.

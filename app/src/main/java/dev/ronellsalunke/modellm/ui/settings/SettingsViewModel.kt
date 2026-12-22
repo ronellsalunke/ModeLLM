@@ -2,12 +2,9 @@ package dev.ronellsalunke.modellm.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dev.ronellsalunke.modellm.data.repository.CatalogRepository
-import dev.ronellsalunke.modellm.data.repository.SyncState
 import dev.ronellsalunke.modellm.data.settings.AppSettings
 import dev.ronellsalunke.modellm.data.settings.SettingsRepository
 import dev.ronellsalunke.modellm.data.settings.ThemeMode
-import dev.ronellsalunke.modellm.data.sync.CatalogSyncScheduler
 import dev.ronellsalunke.modellm.ui.widget.WidgetRefresher
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,16 +18,12 @@ import kotlinx.coroutines.launch
 
 data class SettingsUiState(
     val settings: AppSettings = AppSettings(),
-    val syncState: SyncState = SyncState.Idle,
-    val lastSyncedAt: Long? = null,
     val error: String? = null,
     val settingsLoaded: Boolean = false,
 )
 
 class SettingsViewModel(
     private val repository: SettingsRepository,
-    catalog: CatalogRepository,
-    private val scheduler: CatalogSyncScheduler,
     private val refresher: WidgetRefresher,
 ) : ViewModel() {
     private val error = MutableStateFlow<String?>(null)
@@ -46,12 +39,10 @@ class SettingsViewModel(
     val uiState =
         combine(
                 settings,
-                catalog.syncState,
-                catalog.observeLastSyncedAt(),
                 error,
                 settingsLoaded,
-            ) { settings, sync, last, error, loaded ->
-                SettingsUiState(settings, sync, last, error, loaded)
+            ) { settings, error, loaded ->
+                SettingsUiState(settings, error, loaded)
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
@@ -70,8 +61,6 @@ class SettingsViewModel(
             }
         }
     }
-
-    fun refresh() = scheduler.syncNow()
 
     private companion object {
         const val TAG = "SettingsViewModel"

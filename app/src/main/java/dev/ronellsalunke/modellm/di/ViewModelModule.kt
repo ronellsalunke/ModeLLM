@@ -27,5 +27,5 @@ val viewModelModule = module {
     }
     viewModel { ProvidersViewModel(get(), get(), get()) }
     viewModel { (providerId: String) -> ProviderDetailViewModel(providerId, get(), get(), get()) }
-    viewModel { SettingsViewModel(get(), get(), get(), get()) }
+    viewModel { SettingsViewModel(get(), get()) }
 }

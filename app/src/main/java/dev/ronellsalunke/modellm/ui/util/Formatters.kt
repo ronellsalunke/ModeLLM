@@ -10,9 +10,6 @@ import java.util.Locale
 private const val Thousand = 1_000
 private const val Million = 1_000_000
 private const val MinimumCompactPrice = 0.01
-private const val SecondsPerMinute = 60
-private const val SecondsPerHour = 3_600
-private const val SecondsPerDay = 86_400
 
 private val UsIntegerFormat =
     object : ThreadLocal<NumberFormat>() {
@@ -54,16 +51,6 @@ fun compactPrice(value: Double?): String =
 
 fun compactPricePair(input: Double?, output: Double?): String =
     "${compactPrice(input)} / ${compactPrice(output)}"
-
-fun relativeTime(timestamp: Long, now: Long = System.currentTimeMillis()): String {
-    val seconds = ((now - timestamp) / Thousand).coerceAtLeast(0)
-    return when {
-        seconds < SecondsPerMinute -> "just now"
-        seconds < SecondsPerHour -> "${seconds / SecondsPerMinute}m ago"
-        seconds < SecondsPerDay -> "${seconds / SecondsPerHour}h ago"
-        else -> "${seconds / SecondsPerDay}d ago"
-    }
-}
 
 fun modalityLabel(modality: Modality): String =
     when (modality) {

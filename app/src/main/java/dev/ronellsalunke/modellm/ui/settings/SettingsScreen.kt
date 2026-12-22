@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -24,9 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.Icons
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -41,18 +38,15 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.ronellsalunke.modellm.data.repository.SyncState
 import dev.ronellsalunke.modellm.data.settings.ThemeMode
 import dev.ronellsalunke.modellm.ui.components.CatalogDivider
 import dev.ronellsalunke.modellm.ui.components.AppSwitch
 import dev.ronellsalunke.modellm.ui.components.rememberExternalLinkOpener
-import dev.ronellsalunke.modellm.ui.components.rememberRelativeTime
 import dev.ronellsalunke.modellm.ui.components.SectionHeader
 import dev.ronellsalunke.modellm.ui.components.SingleChoiceButtonGroup
 import dev.ronellsalunke.modellm.ui.components.SmallBackTopAppBar
@@ -81,7 +75,6 @@ fun SettingsScreen(
         remember(context) {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "–"
         }
-    val updated = rememberRelativeTime(state.lastSyncedAt)
     val wallpaperSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     Column(
         Modifier.fillMaxSize()
@@ -105,13 +98,6 @@ fun SettingsScreen(
             )
             Spacer(Modifier.height(Dimens.lg))
             CatalogDivider()
-            CatalogSettingsSection(
-                state = state,
-                updated = updated,
-                onRefresh = viewModel::refresh,
-            )
-            Spacer(Modifier.height(Dimens.lg))
-            CatalogDivider()
             AboutSettingsSection(version = version, onLicenses = onLicenses)
         }
     }
@@ -129,7 +115,6 @@ private fun AppearanceSettingsSection(
         Modifier.padding(horizontal = Dimens.lg),
         verticalArrangement = Arrangement.spacedBy(Dimens.sm),
     ) {
-        Text("Theme", style = MaterialTheme.typography.bodyMedium)
         SingleChoiceButtonGroup(
             labels = ThemeModeLabels,
             selectedIndex = state.settings.themeMode.ordinal,
@@ -268,44 +253,6 @@ private fun SettingsListItemRow(
         if (trailingContent != null) {
             Spacer(Modifier.width(Dimens.lg))
             trailingContent()
-        }
-    }
-}
-
-@Composable
-private fun CatalogSettingsSection(
-    state: SettingsUiState,
-    updated: String,
-    onRefresh: () -> Unit,
-) {
-    SectionHeader("Catalog")
-    Column(Modifier.padding(horizontal = Dimens.lg)) {
-        SettingsTileGroup {
-            SettingsListItem(
-                onClick = onRefresh,
-                enabled = state.syncState !is SyncState.Running,
-                shape = MaterialTheme.shapes.small,
-                trailingContent = {
-                    if (state.syncState is SyncState.Running) {
-                        CircularProgressIndicator(
-                            modifier =
-                                Modifier.size(Dimens.iconMedium)
-                                    .semantics {
-                                        contentDescription = "Refreshing catalog"
-                                    },
-                            strokeWidth = Dimens.xxs,
-                        )
-                    } else {
-                        Icon(
-                            Icons.Default.Refresh,
-                            contentDescription = "Sync now",
-                            tint = LocalAppPalette.current.textTertiary,
-                        )
-                    }
-                },
-            ) {
-                Text("Last updated: $updated")
-            }
         }
     }
 }
