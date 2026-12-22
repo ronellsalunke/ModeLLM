@@ -166,7 +166,7 @@ private fun AppShell(
     }
     // Restore root focus after navigation so app-wide shortcuts keep firing even when the
     // pushed screen holds no focus target of its own.
-    SideEffect(backStack.size) {
+    SideEffect(route) {
         if (route !is SearchRoute) shortcuts.screenFocus.requestFocus()
     }
     AppShellBody(
@@ -357,7 +357,7 @@ private fun appEntries(
         HomeSearchScreen(
             activeTab = tab,
             onBack = { navigator.goBack() },
-            onSelectResult = { navigator.navigate(it) },
+            onSelectResult = { navigator.replaceTop(it) },
         )
     }
     detailEntries(navigator)

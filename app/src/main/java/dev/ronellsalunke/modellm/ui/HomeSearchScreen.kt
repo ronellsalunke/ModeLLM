@@ -27,7 +27,6 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -56,6 +55,7 @@ import androidx.navigation3.runtime.NavKey
 import dev.ronellsalunke.modellm.data.model.CanonicalModel
 import dev.ronellsalunke.modellm.data.model.Lab
 import dev.ronellsalunke.modellm.data.model.Provider
+import dev.ronellsalunke.modellm.ui.components.BackIconButton
 import dev.ronellsalunke.modellm.ui.components.CanonicalModelRow
 import dev.ronellsalunke.modellm.ui.components.CatalogDivider
 import dev.ronellsalunke.modellm.ui.components.EmptyState
@@ -196,11 +196,7 @@ private fun HomeSearchInputField(
         onExpandedChange = {},
         modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
         placeholder = { Text(placeholder) },
-        leadingIcon = {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-            }
-        },
+        leadingIcon = { BackIconButton(onBack = onBack) },
         trailingIcon = {
             if (textFieldState.text.isNotEmpty()) {
                 IconButton(onClick = { textFieldState.clearText() }) {

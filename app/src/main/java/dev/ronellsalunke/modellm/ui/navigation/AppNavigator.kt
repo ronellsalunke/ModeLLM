@@ -9,6 +9,12 @@ class AppNavigator(private val backStack: NavBackStack<NavKey>) {
         if (backStack.lastOrNull() != route) backStack.add(route)
     }
 
+    fun replaceTop(route: NavKey) {
+        if (backStack.lastOrNull() == route) return
+        if (backStack.size > 1) backStack.removeLastOrNull()
+        navigate(route)
+    }
+
     fun goBack() {
         if (backStack.size > 1) backStack.removeLastOrNull()
     }
