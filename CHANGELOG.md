@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.1](https://github.com/ronellsalunke/ModeLLM/compare/v1.2.0...v1.2.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **ui:** avoid slot-table mismatch in CatalogPullToRefreshGrid ([7e9b560](https://github.com/ronellsalunke/ModeLLM/commit/7e9b560c9d3baed0aba498f405a4bca2a08271bc))
+
 ## [1.2.0](https://github.com/ronellsalunke/ModeLLM/compare/v1.1.0...v1.2.0) (2026-12-22)
 
 
