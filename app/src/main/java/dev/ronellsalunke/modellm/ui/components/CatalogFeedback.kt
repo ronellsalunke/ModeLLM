@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -32,11 +31,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -215,8 +209,8 @@ fun <T> CatalogPullToRefreshGrid(
     isRefreshing: Boolean,
     searchEmpty: SearchEmptyConfig,
     onRefresh: () -> Unit,
+    gridState: LazyGridState,
     modifier: Modifier = Modifier,
-    gridState: LazyGridState = rememberLazyGridState(),
     showShimmerTrailingValue: Boolean = false,
     loadedItems: LazyGridScope.(List<T>) -> Unit,
 ) {
@@ -224,18 +218,11 @@ fun <T> CatalogPullToRefreshGrid(
     val bottomPadding = navigationAreaBottomPadding() + navigationBarBottomPadding()
     val shimmerProgress =
         if (screenState is CatalogScreenState.Loading) rememberShimmerProgress() else null
-    var wasRefreshing by remember { mutableStateOf(false) }
-
-    LaunchedEffect(isRefreshing) {
-        if (isRefreshing) {
-            wasRefreshing = true
-        } else if (wasRefreshing) {
-            wasRefreshing = false
-            if (screenState is CatalogScreenState.Loaded && displayedItems.isNotEmpty()) {
-                gridState.scrollToTop()
-            }
-        }
-    }
+    RefreshScrollToTopEffect(
+        isRefreshing = isRefreshing,
+        hasLoadedItems = screenState is CatalogScreenState.Loaded && displayedItems.isNotEmpty(),
+        gridState = gridState,
+    )
 
     AppPullToRefreshBox(
         isRefreshing = isRefreshing,

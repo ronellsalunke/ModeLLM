@@ -18,7 +18,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
@@ -43,6 +48,26 @@ suspend fun LazyGridState.scrollToTop() {
         scrollToItem(visibleCount)
     }
     animateScrollToItem(index = 0)
+}
+
+@Composable
+internal fun RefreshScrollToTopEffect(
+    isRefreshing: Boolean,
+    hasLoadedItems: Boolean,
+    gridState: LazyGridState,
+) {
+    var wasRefreshing by remember { mutableStateOf(false) }
+    val currentHasLoadedItems by rememberUpdatedState(hasLoadedItems)
+    LaunchedEffect(isRefreshing, gridState) {
+        if (isRefreshing) {
+            wasRefreshing = true
+        } else if (wasRefreshing) {
+            wasRefreshing = false
+            if (currentHasLoadedItems) {
+                gridState.scrollToTop()
+            }
+        }
+    }
 }
 
 @Composable
